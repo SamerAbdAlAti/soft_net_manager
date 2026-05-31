@@ -91,8 +91,8 @@ class _DashboardPageState extends State<DashboardPage> {
               )),
               const SizedBox(width: 12),
               Expanded(child: SummaryCard(
-                title: 'مصروفات التحويلات', value: fmt(data.confirmedTransfers),
-                icon: Icons.swap_horiz, color: AppColors.pendingOrange,
+                title: 'عدد المعاملات', value: '${data.transactionCount}',
+                icon: Icons.receipt_long, color: AppColors.primary,
               )),
             ],
           ),

@@ -10,6 +10,7 @@ class DashboardData {
   final double txExpenses;
   final double confirmedTransfers;
   final double ziadTotal;
+  final int transactionCount;
   final double allIncome;
   final double allTxExpenses;
   final double allConfirmedTransfers;
@@ -24,6 +25,7 @@ class DashboardData {
     required this.txExpenses,
     required this.confirmedTransfers,
     required this.ziadTotal,
+    required this.transactionCount,
     required this.allIncome,
     required this.allTxExpenses,
     required this.allConfirmedTransfers,
@@ -58,6 +60,8 @@ class GetDashboardData {
     final txExpenses = (await txRepo.getTotalExpenses(from: from, to: to)).getOrElse(() => 0);
     final confirmedTransfers = (await transferRepo.getTotalConfirmedTransfers(from: from, to: to)).getOrElse(() => 0);
     final ziadTotal = (await ziadRepo.getTotalZiadCards(from: from, to: to)).getOrElse(() => 0);
+    final txList = (await txRepo.getTransactions(from: from, to: to)).getOrElse(() => []);
+    final transactionCount = txList.length;
 
     // All-time totals for balance card
     final allIncome = (await txRepo.getTotalIncome()).getOrElse(() => 0);
@@ -93,6 +97,7 @@ class GetDashboardData {
       txExpenses: txExpenses,
       confirmedTransfers: confirmedTransfers,
       ziadTotal: ziadTotal,
+      transactionCount: transactionCount,
       allIncome: allIncome,
       allTxExpenses: allTxExpenses,
       allConfirmedTransfers: allConfirmedTransfers,
