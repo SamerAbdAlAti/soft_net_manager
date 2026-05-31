@@ -67,26 +67,71 @@ class LookupsLocalDatasource {
   int putCategory(CategoryOb category) => _categoryBox.put(category);
   CategoryOb? getCategory(int id) => _categoryBox.get(id);
 
-  // Seeding
+  // ── Seeding ──────────────────────────────────────────────────────────────────
+
   bool isSeedingDone() => _prefs.getBool(AppConstants.seedingDoneKey) ?? false;
 
   Future<void> seedInitialData() async {
-    // Companies
+    // Guard: if any company already exists, seeding was already done
+    if (_companyBox.count() > 0) {
+      await _prefs.setBool(AppConstants.seedingDoneKey, true);
+      return;
+    }
     for (final name in AppConstants.seedCompanies) {
       _companyBox.put(CompanyOb(name: name));
     }
-    // Accounts
     for (final name in AppConstants.seedAccounts) {
       _accountBox.put(AccountOb(name: name));
     }
-    // Currencies
     for (final c in AppConstants.seedCurrencies) {
       _currencyBox.put(CurrencyOb(name: c['name']!, symbol: c['symbol']!));
     }
-    // Categories
     for (final name in AppConstants.seedCategories) {
       _categoryBox.put(CategoryOb(name: name));
     }
     await _prefs.setBool(AppConstants.seedingDoneKey, true);
+  }
+
+  // ── Deduplication ─────────────────────────────────────────────────────────
+  // Removes duplicate lookup entries keeping the lowest-ID record of each name.
+  // Safe to call even when there are no duplicates.
+
+  void cleanupDuplicates() {
+    _deduplicateCompanies();
+    _deduplicateAccounts();
+    _deduplicateCurrencies();
+    _deduplicateCategories();
+  }
+
+  void _deduplicateCompanies() {
+    final all = _companyBox.getAll()..sort((a, b) => a.id.compareTo(b.id));
+    final seen = <String>{};
+    for (final item in all) {
+      if (!seen.add(item.name)) _companyBox.remove(item.id);
+    }
+  }
+
+  void _deduplicateAccounts() {
+    final all = _accountBox.getAll()..sort((a, b) => a.id.compareTo(b.id));
+    final seen = <String>{};
+    for (final item in all) {
+      if (!seen.add(item.name)) _accountBox.remove(item.id);
+    }
+  }
+
+  void _deduplicateCurrencies() {
+    final all = _currencyBox.getAll()..sort((a, b) => a.id.compareTo(b.id));
+    final seen = <String>{};
+    for (final item in all) {
+      if (!seen.add(item.name)) _currencyBox.remove(item.id);
+    }
+  }
+
+  void _deduplicateCategories() {
+    final all = _categoryBox.getAll()..sort((a, b) => a.id.compareTo(b.id));
+    final seen = <String>{};
+    for (final item in all) {
+      if (!seen.add(item.name)) _categoryBox.remove(item.id);
+    }
   }
 }

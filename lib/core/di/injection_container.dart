@@ -1,6 +1,8 @@
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../seeding/excel_data_seeder.dart';
+
 import '../../features/backup/data/repositories/backup_repository_impl.dart';
 import '../../features/backup/domain/repositories/backup_repository.dart';
 import '../../features/backup/domain/usecases/backup_usecases.dart';
@@ -42,6 +44,9 @@ Future<void> initDependencies() async {
 
   // ObjectBox store (registered after creation in main)
   // sl.registerSingleton<ObjectBoxStore>(store); — done in main.dart
+
+  // ── Excel seeder ──────────────────────────────────────────────────────────
+  sl.registerLazySingleton(() => ExcelDataSeeder(sl<ObjectBoxStore>(), sl<SharedPreferences>()));
 
   // ── Data sources ──────────────────────────────────────────────────────────
   sl.registerLazySingleton(() => LookupsLocalDatasource(sl<ObjectBoxStore>(), sl<SharedPreferences>()));
@@ -113,7 +118,6 @@ Future<void> initDependencies() async {
         getAccounts: sl(), addAccount: sl(), updateAccount: sl(), deleteAccount: sl(),
         getCurrencies: sl(), addCurrency: sl(), updateCurrency: sl(), deleteCurrency: sl(),
         getCategories: sl(), addCategory: sl(), updateCategory: sl(), deleteCategory: sl(),
-        seedInitialData: sl(),
       ));
 
   sl.registerFactory(() => TransactionsCubit(

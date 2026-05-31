@@ -4,6 +4,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/di/injection_container.dart';
 import 'core/theme/app_theme.dart';
+import 'features/lookups/data/datasources/lookups_local_datasource.dart';
 import 'objectbox/objectbox_store.dart';
 import 'shared/widgets/app_shell.dart';
 
@@ -32,6 +33,11 @@ void main() async {
 
   // Initialize all other dependencies
   await initDependencies();
+
+  // Seed lookups once and remove any duplicates created by prior race conditions
+  final lookupsDs = sl<LookupsLocalDatasource>();
+  if (!lookupsDs.isSeedingDone()) await lookupsDs.seedInitialData();
+  lookupsDs.cleanupDuplicates();
 
   runApp(const SoftNetApp());
 }

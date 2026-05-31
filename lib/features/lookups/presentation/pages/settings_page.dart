@@ -2,6 +2,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/seeding/excel_data_seeder.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../features/backup/presentation/cubit/backup_cubit.dart';
 import '../../domain/entities/account.dart';
@@ -22,7 +24,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 3, vsync: this);
     context.read<LookupsCubit>().loadAll();
     context.read<BackupCubit>().loadLastBackup();
   }
@@ -43,6 +45,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
           tabs: const [
             Tab(icon: Icon(Icons.list), text: 'القوائم المرجعية'),
             Tab(icon: Icon(Icons.backup), text: 'النسخ الاحتياطي'),
+            Tab(icon: Icon(Icons.upload_file), text: 'استيراد البيانات'),
           ],
         ),
       ),
@@ -51,6 +54,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         children: [
           _LookupsTab(),
           _BackupTab(),
+          _ImportTab(),
         ],
       ),
     );
@@ -293,6 +297,136 @@ class _CurrencySection extends StatelessWidget {
             child: const Text('حفظ'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Import Tab ───────────────────────────────────────────────────────────────
+
+class _ImportTab extends StatefulWidget {
+  @override
+  State<_ImportTab> createState() => _ImportTabState();
+}
+
+class _ImportTabState extends State<_ImportTab> {
+  bool _loading = false;
+  String? _resultMessage;
+  bool _success = false;
+
+  ExcelDataSeeder get _seeder => sl<ExcelDataSeeder>();
+
+  Future<void> _runImport({bool force = false}) async {
+    if (!force && _seeder.isImportDone()) {
+      setState(() {
+        _resultMessage = 'تم الاستيراد مسبقاً. استخدم "إعادة الاستيراد" لاستبدال البيانات.';
+        _success = false;
+      });
+      return;
+    }
+    setState(() { _loading = true; _resultMessage = null; });
+    try {
+      if (force) await _seeder.resetImportFlag();
+      final count = await _seeder.importAll();
+      setState(() {
+        _resultMessage = 'تم استيراد $count سجلاً بنجاح من ملف Excel.';
+        _success = true;
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _resultMessage = 'حدث خطأ أثناء الاستيراد: $e';
+        _success = false;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final alreadyDone = _seeder.isImportDone();
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Icon(Icons.upload_file, size: 64, color: AppColors.primary),
+              const SizedBox(height: 16),
+              const Text('استيراد بيانات Excel',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(
+                'يستورد هذا الأمر جميع البيانات المستخرجة من ملف الإدارة المالية_شبكة_سوفت_v2.xlsx:\n'
+                '• 51 معاملة (دخل/مصروف)\n'
+                '• 23 بطاقة زياد مرتجى\n'
+                '• 22 تحويل',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textSecondary, height: 1.6),
+              ),
+              const SizedBox(height: 8),
+              if (alreadyDone && _resultMessage == null)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.incomeGreen.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.incomeGreen.withValues(alpha: 0.4)),
+                  ),
+                  child: const Text('✓ تم استيراد البيانات مسبقاً',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.incomeGreen, fontWeight: FontWeight.bold)),
+                ),
+              if (_resultMessage != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (_success ? AppColors.incomeGreen : AppColors.error).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: (_success ? AppColors.incomeGreen : AppColors.error).withValues(alpha: 0.4)),
+                  ),
+                  child: Text(_resultMessage!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _success ? AppColors.incomeGreen : AppColors.error, fontWeight: FontWeight.bold)),
+                ),
+              ],
+              const SizedBox(height: 24),
+              if (_loading)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                ElevatedButton.icon(
+                  onPressed: () => _runImport(force: false),
+                  icon: const Icon(Icons.download_done),
+                  label: const Text('استيراد البيانات'),
+                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => AlertDialog(
+                        title: const Text('تأكيد إعادة الاستيراد'),
+                        content: const Text('سيتم إضافة البيانات مجدداً. إذا كانت موجودة ستتضاعف. هل تريد المتابعة؟'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+                          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('متابعة')),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && mounted) _runImport(force: true);
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('إعادة الاستيراد'),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                ),
+              ],
+            ]),
+          ),
+        ),
       ),
     );
   }

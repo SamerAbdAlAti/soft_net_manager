@@ -70,7 +70,6 @@ class LookupsCubit extends Cubit<LookupsState> {
   final AddCategory addCategory;
   final UpdateCategory updateCategory;
   final DeleteCategory deleteCategory;
-  final SeedInitialData seedInitialData;
 
   LookupsCubit({
     required this.getCompanies,
@@ -89,12 +88,10 @@ class LookupsCubit extends Cubit<LookupsState> {
     required this.addCategory,
     required this.updateCategory,
     required this.deleteCategory,
-    required this.seedInitialData,
   }) : super(const LookupsInitial());
 
   Future<void> loadAll() async {
     emit(const LookupsLoading());
-    await seedInitialData();
     final companiesResult = await getCompanies(activeOnly: false);
     final accountsResult = await getAccounts(activeOnly: false);
     final currenciesResult = await getCurrencies(activeOnly: false);
