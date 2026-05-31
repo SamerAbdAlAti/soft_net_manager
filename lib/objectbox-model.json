@@ -1,0 +1,311 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "entities": [
+    {
+      "id": "1:868683553752021708",
+      "lastPropertyId": "3:2003898122564217504",
+      "name": "AccountOb",
+      "properties": [
+        {
+          "id": "1:5335771368316009006",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1634640044316811797",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:2003898122564217504",
+          "name": "isActive",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "2:864931856239332365",
+      "lastPropertyId": "3:6246500793576523820",
+      "name": "CategoryOb",
+      "properties": [
+        {
+          "id": "1:6854672880414320832",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:5536750018588620991",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:6246500793576523820",
+          "name": "isActive",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "3:6646697685978775646",
+      "lastPropertyId": "3:1995399461240599006",
+      "name": "CompanyOb",
+      "properties": [
+        {
+          "id": "1:9159778231546130272",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:2692046349137432395",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:1995399461240599006",
+          "name": "isActive",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "4:390670327876624487",
+      "lastPropertyId": "4:889331417606863392",
+      "name": "CurrencyOb",
+      "properties": [
+        {
+          "id": "1:3442022623927029682",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:9077900354599944309",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:6546858645223763231",
+          "name": "symbol",
+          "type": 9
+        },
+        {
+          "id": "4:889331417606863392",
+          "name": "isActive",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "5:275759730920632977",
+      "lastPropertyId": "11:1670088702561570138",
+      "name": "TransactionOb",
+      "properties": [
+        {
+          "id": "1:5192340753876544003",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:2388863515042083602",
+          "name": "date",
+          "type": 10
+        },
+        {
+          "id": "3:8591189998294028360",
+          "name": "companyId",
+          "type": 6
+        },
+        {
+          "id": "4:8547739855450664042",
+          "name": "accountId",
+          "type": 6
+        },
+        {
+          "id": "5:9014315652108953420",
+          "name": "type",
+          "type": 9
+        },
+        {
+          "id": "6:2699015939589885651",
+          "name": "amount",
+          "type": 8
+        },
+        {
+          "id": "7:3912429169296012005",
+          "name": "currencyId",
+          "type": 6
+        },
+        {
+          "id": "8:6059408005459035232",
+          "name": "description",
+          "type": 9
+        },
+        {
+          "id": "9:6952747357915933906",
+          "name": "categoryId",
+          "type": 6
+        },
+        {
+          "id": "10:1714268300697710615",
+          "name": "note",
+          "type": 9
+        },
+        {
+          "id": "11:1670088702561570138",
+          "name": "isDeleted",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "6:3983147538454050521",
+      "lastPropertyId": "12:321956772981814195",
+      "name": "TransferOb",
+      "properties": [
+        {
+          "id": "1:4530693994374244644",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6401436550691920147",
+          "name": "dateTime",
+          "type": 10
+        },
+        {
+          "id": "3:1656219571580306122",
+          "name": "fromCompanyId",
+          "type": 6
+        },
+        {
+          "id": "4:827474939239825789",
+          "name": "amount",
+          "type": 8
+        },
+        {
+          "id": "5:503531856559526449",
+          "name": "currencyId",
+          "type": 6
+        },
+        {
+          "id": "6:8946951771028851994",
+          "name": "accountId",
+          "type": 6
+        },
+        {
+          "id": "7:4767602783633403591",
+          "name": "description",
+          "type": 9
+        },
+        {
+          "id": "8:6106623718757784473",
+          "name": "purpose",
+          "type": 9
+        },
+        {
+          "id": "9:1565936484812294696",
+          "name": "notes",
+          "type": 9
+        },
+        {
+          "id": "10:4281480654031450002",
+          "name": "status",
+          "type": 9
+        },
+        {
+          "id": "11:2975257680918835844",
+          "name": "imageFilePath",
+          "type": 9
+        },
+        {
+          "id": "12:321956772981814195",
+          "name": "isDeleted",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "7:6110995466413387965",
+      "lastPropertyId": "10:1584380932671932076",
+      "name": "ZiadCardOb",
+      "properties": [
+        {
+          "id": "1:8355503892694802567",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:2419194955304542814",
+          "name": "date",
+          "type": 10
+        },
+        {
+          "id": "3:8296834305297226695",
+          "name": "companyId",
+          "type": 6
+        },
+        {
+          "id": "4:6605276785735026378",
+          "name": "accountId",
+          "type": 6
+        },
+        {
+          "id": "5:4207291378241584485",
+          "name": "amount",
+          "type": 8
+        },
+        {
+          "id": "6:9005026268426144414",
+          "name": "currencyId",
+          "type": 6
+        },
+        {
+          "id": "7:2992920114473268055",
+          "name": "description",
+          "type": 9
+        },
+        {
+          "id": "8:3789430742994254431",
+          "name": "note",
+          "type": 9
+        },
+        {
+          "id": "9:8883931122698669307",
+          "name": "invoiceFilePath",
+          "type": 9
+        },
+        {
+          "id": "10:1584380932671932076",
+          "name": "isDeleted",
+          "type": 1
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "lastEntityId": "7:6110995466413387965",
+  "lastIndexId": "0:0",
+  "lastRelationId": "0:0",
+  "lastSequenceId": "0:0",
+  "modelVersion": 5,
+  "modelVersionParserMinimum": 5,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [],
+  "retiredRelationUids": [],
+  "version": 1
+}
