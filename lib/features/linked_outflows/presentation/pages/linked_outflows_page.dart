@@ -79,7 +79,7 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
                     const Text('التحويلات المؤكدة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const SizedBox(height: 8),
                     if (state.confirmedTransfers.isEmpty)
-                      const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد تحويلات مؤكدة', style: TextStyle(color: AppColors.textSecondary)))
+                      Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد تحويلات مؤكدة', style: TextStyle(color: context.colors.textSecondary)))
                     else
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -115,7 +115,7 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
                     const Text('بطاقات زياد مرتجى', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const SizedBox(height: 8),
                     if (state.ziadCards.isEmpty)
-                      const Padding(padding: EdgeInsets.all(16), child: Text('لا توجد بطاقات', style: TextStyle(color: AppColors.textSecondary)))
+                      Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد بطاقات', style: TextStyle(color: context.colors.textSecondary)))
                     else
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,

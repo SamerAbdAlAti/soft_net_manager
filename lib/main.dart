@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/di/injection_container.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_cubit.dart';
 import 'features/lookups/data/datasources/lookups_local_datasource.dart';
 import 'objectbox/objectbox_store.dart';
 import 'shared/widgets/app_shell.dart';
@@ -11,7 +13,6 @@ import 'shared/widgets/app_shell.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize window manager (desktop)
   await windowManager.ensureInitialized();
   const windowOptions = WindowOptions(
     minimumSize: Size(1024, 768),
@@ -27,14 +28,11 @@ void main() async {
     await windowManager.focus();
   });
 
-  // Initialize ObjectBox store and register it before other DI
   final store = await ObjectBoxStore.create();
   sl.registerSingleton<ObjectBoxStore>(store);
 
-  // Initialize all other dependencies
   await initDependencies();
 
-  // Seed lookups once and remove any duplicates created by prior race conditions
   final lookupsDs = sl<LookupsLocalDatasource>();
   if (!lookupsDs.isSeedingDone()) await lookupsDs.seedInitialData();
   lookupsDs.cleanupDuplicates();
@@ -47,23 +45,29 @@ class SoftNetApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: MaterialApp(
-        title: 'شبكة سوفت - إدارة مالية',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        locale: const Locale('ar'),
-        supportedLocales: const [
-          Locale('ar'),
-          Locale('en'),
-        ],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const AppShell(),
+    return BlocProvider(
+      create: (_) => ThemeCubit(sl()),
+      child: BlocBuilder<ThemeCubit, ThemeMode>(
+        builder: (context, themeMode) {
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: MaterialApp(
+              title: 'شبكة سوفت - إدارة مالية',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: themeMode,
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar'), Locale('en')],
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: const AppShell(),
+            ),
+          );
+        },
       ),
     );
   }

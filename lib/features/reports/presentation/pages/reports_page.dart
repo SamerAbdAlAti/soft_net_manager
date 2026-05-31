@@ -59,14 +59,14 @@ class _ReportsPageState extends State<ReportsPage> {
             if (state is ReportsLoading) return const Center(child: CircularProgressIndicator());
             if (state is ReportsError) return Center(child: Text('خطأ: ${state.message}'));
             if (state is! ReportsLoaded) return const SizedBox();
-            return _buildContent(state.data);
+            return _buildContent(context, state.data);
           },
         )),
       ]),
     );
   }
 
-  Widget _buildContent(Map<String, dynamic> data) {
+  Widget _buildContent(BuildContext context, Map<String, dynamic> data) {
     final income = data['income'] as double;
     final txExp = data['txExpenses'] as double;
     final trExp = data['transferExpenses'] as double;
@@ -105,8 +105,8 @@ class _ReportsPageState extends State<ReportsPage> {
             child: Table(
               columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(1), 2: FlexColumnWidth(1), 3: FlexColumnWidth(1)},
               children: [
-                _tableHeader(['الشركة', 'الدخل', 'المصروفات', 'الصافي']),
-                ...companyData.map((c) => _tableRow([
+                _tableHeader(context, ['الشركة', 'الدخل', 'المصروفات', 'الصافي']),
+                ...companyData.map((c) => _tableRow(context, [
                   c['name'] as String,
                   fmt(c['income'] as double),
                   fmt(c['expenses'] as double),
@@ -126,8 +126,8 @@ class _ReportsPageState extends State<ReportsPage> {
             child: Table(
               columnWidths: const {0: FlexColumnWidth(2), 1: FlexColumnWidth(1), 2: FlexColumnWidth(1)},
               children: [
-                _tableHeader(['الفئة', 'المبلغ', 'النسبة']),
-                ...categoryData.map((c) => _tableRow([
+                _tableHeader(context, ['الفئة', 'المبلغ', 'النسبة']),
+                ...categoryData.map((c) => _tableRow(context, [
                   c['name'] as String,
                   fmt(c['amount'] as double),
                   '${(c['percentage'] as double).toStringAsFixed(1)}%',
@@ -141,9 +141,9 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  TableRow _tableHeader(List<String> labels) {
+  TableRow _tableHeader(BuildContext context, List<String> labels) {
     return TableRow(
-      decoration: const BoxDecoration(color: AppColors.headerBg),
+      decoration: BoxDecoration(color: context.colors.headerBg),
       children: labels.map((l) => Padding(
         padding: const EdgeInsets.all(8),
         child: Text(l, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary)),
@@ -151,13 +151,13 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  TableRow _tableRow(List<String> values, {Color? netColor}) {
+  TableRow _tableRow(BuildContext context, List<String> values, {Color? netColor}) {
     return TableRow(
       children: values.asMap().entries.map((e) => Padding(
         padding: const EdgeInsets.all(8),
         child: Text(e.value, style: TextStyle(
           fontSize: 13,
-          color: (netColor != null && e.key == values.length - 1) ? netColor : AppColors.textPrimary,
+          color: (netColor != null && e.key == values.length - 1) ? netColor : context.colors.textPrimary,
           fontWeight: (netColor != null && e.key == values.length - 1) ? FontWeight.bold : FontWeight.normal,
         )),
       )).toList(),

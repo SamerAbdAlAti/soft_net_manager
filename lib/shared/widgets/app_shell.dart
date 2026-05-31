@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/di/injection_container.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_cubit.dart';
 import '../../features/backup/presentation/cubit/backup_cubit.dart';
 import '../../features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
@@ -100,16 +101,8 @@ class _AppShellState extends State<AppShell> {
               selectedIndex: _selectedIndex,
               onDestinationSelected: (i) => setState(() => _selectedIndex = i),
               labelType: NavigationRailLabelType.all,
-              selectedIconTheme: const IconThemeData(color: AppColors.navRailSelected, size: 26),
-              unselectedIconTheme: const IconThemeData(color: Colors.white54, size: 22),
-              selectedLabelTextStyle: const TextStyle(
-                color: AppColors.navRailSelected,
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
-              ),
-              unselectedLabelTextStyle: const TextStyle(color: Colors.white54, fontSize: 11),
               leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Column(
                   children: [
                     Container(
@@ -118,10 +111,33 @@ class _AppShellState extends State<AppShell> {
                         color: AppColors.navRailSelected.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.account_balance, color: Colors.white, size: 28),
+                      child: const Icon(Icons.account_balance,
+                          color: Colors.white, size: 28),
                     ),
                     const SizedBox(height: 4),
-                    const Text('شبكة سوفت', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                    const Text('شبكة سوفت',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    // Theme toggle
+                    BlocBuilder<ThemeCubit, ThemeMode>(
+                      builder: (ctx, mode) {
+                        final dark = mode == ThemeMode.dark;
+                        return Tooltip(
+                          message: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
+                          child: IconButton(
+                            icon: Icon(
+                              dark ? Icons.light_mode : Icons.dark_mode,
+                              color: Colors.white70,
+                              size: 20,
+                            ),
+                            onPressed: () => ctx.read<ThemeCubit>().toggle(),
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

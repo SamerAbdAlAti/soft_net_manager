@@ -137,9 +137,10 @@ class _TransfersPageState extends State<TransfersPage> {
         if (state is TransfersLoading) return const Center(child: CircularProgressIndicator());
         if (state is TransfersError) return Center(child: Text('خطأ: ${state.message}'));
         if (state is! TransfersLoaded || state.items.isEmpty) {
-          return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.swap_horiz, size: 64, color: Colors.grey),
-            SizedBox(height: 12), Text('لا توجد تحويلات', style: TextStyle(color: AppColors.textSecondary)),
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.swap_horiz, size: 64, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text('لا توجد تحويلات', style: TextStyle(color: context.colors.textSecondary)),
           ]));
         }
         final loaded = lookups is LookupsLoaded ? lookups : null;

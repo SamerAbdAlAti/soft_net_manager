@@ -19,6 +19,7 @@ class SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Card(
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -26,8 +27,9 @@ class SummaryCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
+          color: c.card,
           gradient: LinearGradient(
-            colors: [color.withValues(alpha: 0.08), Colors.white],
+            colors: [color.withValues(alpha: c.dark ? 0.15 : 0.08), c.card],
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
           ),
@@ -51,7 +53,7 @@ class SummaryCard extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -70,7 +72,8 @@ class SummaryCard extends StatelessWidget {
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 4),
-              Text(subtitle!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(subtitle!,
+                  style: TextStyle(fontSize: 11, color: c.textSecondary)),
             ],
           ],
         ),

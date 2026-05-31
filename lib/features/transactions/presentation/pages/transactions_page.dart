@@ -166,10 +166,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
         if (state is TransactionsLoading) return const Center(child: CircularProgressIndicator());
         if (state is TransactionsError) return Center(child: Text('خطأ: ${state.message}'));
         if (state is! TransactionsLoaded || state.items.isEmpty) {
-          return const Center(child: Column(
+          return Center(child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [Icon(Icons.receipt_long, size: 64, color: Colors.grey),
-              SizedBox(height: 12), Text('لا توجد معاملات', style: TextStyle(color: AppColors.textSecondary))],
+            children: [
+              const Icon(Icons.receipt_long, size: 64, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text('لا توجد معاملات', style: TextStyle(color: context.colors.textSecondary)),
+            ],
           ));
         }
 

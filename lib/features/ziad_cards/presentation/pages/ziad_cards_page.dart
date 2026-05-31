@@ -123,9 +123,10 @@ class _ZiadCardsPageState extends State<ZiadCardsPage> {
         if (state is ZiadCardsLoading) return const Center(child: CircularProgressIndicator());
         if (state is ZiadCardsError) return Center(child: Text('خطأ: ${state.message}'));
         if (state is! ZiadCardsLoaded || state.items.isEmpty) {
-          return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.credit_card, size: 64, color: Colors.grey),
-            SizedBox(height: 12), Text('لا توجد بطاقات', style: TextStyle(color: AppColors.textSecondary)),
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.credit_card, size: 64, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text('لا توجد بطاقات', style: TextStyle(color: context.colors.textSecondary)),
           ]));
         }
         final loaded = lookups is LookupsLoaded ? lookups : null;

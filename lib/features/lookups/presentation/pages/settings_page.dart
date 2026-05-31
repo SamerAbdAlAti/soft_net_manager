@@ -151,7 +151,7 @@ class _LookupSection<T> extends StatelessWidget {
             leading: Icon(isActive(item) ? Icons.check_circle : Icons.cancel,
               color: isActive(item) ? AppColors.incomeGreen : Colors.grey, size: 18),
             title: Text(getName(item), style: TextStyle(
-              fontSize: 13, color: isActive(item) ? AppColors.textPrimary : AppColors.textSecondary,
+              fontSize: 13, color: isActive(item) ? context.colors.textPrimary : context.colors.textSecondary,
               decoration: isActive(item) ? null : TextDecoration.lineThrough,
             )),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -229,7 +229,7 @@ class _CurrencySection extends StatelessWidget {
             leading: Icon(c.isActive ? Icons.check_circle : Icons.cancel,
               color: c.isActive ? AppColors.incomeGreen : Colors.grey, size: 18),
             title: Text('${c.name} (${c.symbol})', style: TextStyle(
-              fontSize: 13, color: c.isActive ? AppColors.textPrimary : AppColors.textSecondary,
+              fontSize: 13, color: c.isActive ? context.colors.textPrimary : context.colors.textSecondary,
               decoration: c.isActive ? null : TextDecoration.lineThrough,
             )),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -364,7 +364,7 @@ class _ImportTabState extends State<_ImportTab> {
                 '• 23 بطاقة زياد مرتجى\n'
                 '• 22 تحويل',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary, height: 1.6),
+                style: TextStyle(color: context.colors.textSecondary, height: 1.6),
               ),
               const SizedBox(height: 8),
               if (alreadyDone && _resultMessage == null)
@@ -469,7 +469,7 @@ class _BackupTab extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (lastDate != null)
                     Text('آخر نسخة احتياطية: ${lastDate.substring(0, 10)}',
-                      style: const TextStyle(color: AppColors.textSecondary)),
+                      style: TextStyle(color: context.colors.textSecondary)),
                   const SizedBox(height: 32),
                   if (isLoading) const CircularProgressIndicator()
                   else ...[

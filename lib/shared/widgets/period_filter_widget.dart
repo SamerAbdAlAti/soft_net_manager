@@ -45,9 +45,9 @@ class PeriodFilterWidget extends StatelessWidget {
               label: 'من: ${_fmt.format(from)}',
               onTap: () => _pickDate(context, from, onFromChanged),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
-              child: Text('—', style: TextStyle(color: AppColors.textSecondary)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text('—', style: TextStyle(color: context.colors.textSecondary)),
             ),
             _DateButton(
               label: 'إلى: ${_fmt.format(to)}',

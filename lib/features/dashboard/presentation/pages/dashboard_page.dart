@@ -182,7 +182,7 @@ class _DashboardPageState extends State<DashboardPage> {
             _sectionTitle('أرصدة الحسابات'),
             const SizedBox(height: 8),
             if (data.accounts.isEmpty)
-              const Text('لا توجد حسابات', style: TextStyle(color: AppColors.textSecondary))
+              Text('لا توجد حسابات', style: TextStyle(color: context.colors.textSecondary))
             else
               ...data.accounts.map((account) {
                 final bal = data.accountBalances[account.id] ?? 0;
@@ -204,7 +204,7 @@ class _DashboardPageState extends State<DashboardPage> {
             _sectionTitle('أرصدة الشركات'),
             const SizedBox(height: 8),
             if (data.companies.isEmpty)
-              const Text('لا توجد شركات', style: TextStyle(color: AppColors.textSecondary))
+              Text('لا توجد شركات', style: TextStyle(color: context.colors.textSecondary))
             else
               ...data.companies.map((company) {
                 final bal = data.companyBalances[company.id] ?? 0;
