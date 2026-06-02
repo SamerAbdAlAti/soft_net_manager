@@ -2,6 +2,8 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../seeding/excel_data_seeder.dart';
+import '../state/date_range_cubit.dart';
+import '../state/font_scale_cubit.dart';
 
 import '../../features/backup/data/repositories/backup_repository_impl.dart';
 import '../../features/backup/domain/repositories/backup_repository.dart';
@@ -33,6 +35,16 @@ import '../../features/ziad_cards/data/repositories/ziad_cards_repository_impl.d
 import '../../features/ziad_cards/domain/repositories/ziad_cards_repository.dart';
 import '../../features/ziad_cards/domain/usecases/ziad_card_usecases.dart';
 import '../../features/ziad_cards/presentation/cubit/ziad_cards_cubit.dart';
+import '../../features/loans/data/datasources/loans_local_datasource.dart';
+import '../../features/loans/data/repositories/loans_repository_impl.dart';
+import '../../features/loans/domain/repositories/loans_repository.dart';
+import '../../features/loans/domain/usecases/loans_usecases.dart';
+import '../../features/loans/presentation/cubit/loans_cubit.dart';
+import '../../features/profit_distribution/data/datasources/distribution_local_datasource.dart';
+import '../../features/profit_distribution/data/repositories/distribution_repository_impl.dart';
+import '../../features/profit_distribution/domain/repositories/distribution_repository.dart';
+import '../../features/profit_distribution/domain/usecases/distribution_usecases.dart';
+import '../../features/profit_distribution/presentation/cubit/distribution_cubit.dart';
 import '../../objectbox/objectbox_store.dart';
 
 final sl = GetIt.instance;
@@ -41,6 +53,10 @@ Future<void> initDependencies() async {
   // External
   final prefs = await SharedPreferences.getInstance();
   sl.registerSingleton<SharedPreferences>(prefs);
+
+  // ── Global state ──────────────────────────────────────────────────────────
+  sl.registerLazySingleton(() => DateRangeCubit(sl<SharedPreferences>()));
+  sl.registerLazySingleton(() => FontScaleCubit(sl<SharedPreferences>()));
 
   // ObjectBox store (registered after creation in main)
   // sl.registerSingleton<ObjectBoxStore>(store); — done in main.dart
@@ -53,12 +69,16 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => TransactionsLocalDatasource(sl<ObjectBoxStore>()));
   sl.registerLazySingleton(() => TransfersLocalDatasource(sl<ObjectBoxStore>()));
   sl.registerLazySingleton(() => ZiadCardsLocalDatasource(sl<ObjectBoxStore>()));
+  sl.registerLazySingleton(() => LoansLocalDatasource(sl<ObjectBoxStore>()));
+  sl.registerLazySingleton(() => DistributionLocalDatasource(sl<ObjectBoxStore>()));
 
   // ── Repositories ──────────────────────────────────────────────────────────
   sl.registerLazySingleton<LookupsRepository>(() => LookupsRepositoryImpl(sl()));
   sl.registerLazySingleton<TransactionsRepository>(() => TransactionsRepositoryImpl(sl()));
   sl.registerLazySingleton<TransfersRepository>(() => TransfersRepositoryImpl(sl()));
   sl.registerLazySingleton<ZiadCardsRepository>(() => ZiadCardsRepositoryImpl(sl()));
+  sl.registerLazySingleton<LoansRepository>(() => LoansRepositoryImpl(sl()));
+  sl.registerLazySingleton<DistributionRepository>(() => DistributionRepositoryImpl(sl()));
   sl.registerLazySingleton<BackupRepository>(() => BackupRepositoryImpl(sl()));
 
   // ── Use cases ─────────────────────────────────────────────────────────────
@@ -100,6 +120,25 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => UpdateZiadCard(sl()));
   sl.registerLazySingleton(() => DeleteZiadCard(sl()));
 
+  // Loans
+  sl.registerLazySingleton(() => GetPartners(sl()));
+  sl.registerLazySingleton(() => AddPartner(sl()));
+  sl.registerLazySingleton(() => UpdatePartner(sl()));
+  sl.registerLazySingleton(() => DeletePartner(sl()));
+  sl.registerLazySingleton(() => GetLoanEntries(sl()));
+  sl.registerLazySingleton(() => AddLoanEntry(sl()));
+  sl.registerLazySingleton(() => UpdateLoanEntry(sl()));
+  sl.registerLazySingleton(() => DeleteLoanEntry(sl()));
+  sl.registerLazySingleton(() => GetPartnerLoanBalance(sl()));
+
+  // Distribution
+  sl.registerLazySingleton(() => GetDistributions(sl()));
+  sl.registerLazySingleton(() => AddDistribution(sl()));
+  sl.registerLazySingleton(() => DeleteDistribution(sl()));
+  sl.registerLazySingleton(() => GetPaymentsForDistribution(sl()));
+  sl.registerLazySingleton(() => AddPayment(sl()));
+  sl.registerLazySingleton(() => UpdatePayment(sl()));
+
   // Dashboard / reports / linked
   sl.registerLazySingleton(() => GetDashboardData(
         txRepo: sl(), transferRepo: sl(), ziadRepo: sl(), lookupsRepo: sl()));
@@ -133,6 +172,19 @@ Future<void> initDependencies() async {
   sl.registerFactory(() => ZiadCardsCubit(
         getZiadCards: sl(), addZiadCard: sl(),
         updateZiadCard: sl(), deleteZiadCard: sl(),
+      ));
+
+  sl.registerFactory(() => LoansCubit(
+        getLoanEntries: sl(), addLoanEntry: sl(), updateLoanEntry: sl(), deleteLoanEntry: sl(),
+        getPartners: sl(), addPartner: sl(), updatePartner: sl(), deletePartner: sl(),
+      ));
+
+  sl.registerFactory(() => DistributionCubit(
+        getDistributions: sl(), addDistribution: sl(), deleteDistribution: sl(),
+        getPaymentsForDistribution: sl(), addPayment: sl(), updatePayment: sl(),
+        getReportsData: sl(), getPartners: sl(),
+        getPartnerLoanBalance: sl(), addLoanEntry: sl(),
+        addTransaction: sl(),
       ));
 
   sl.registerFactory(() => DashboardCubit(getDashboardData: sl()));

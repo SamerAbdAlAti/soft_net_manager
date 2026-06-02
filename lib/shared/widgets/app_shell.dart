@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../core/di/injection_container.dart';
+import '../../objectbox/objectbox_store.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/theme_cubit.dart';
 import '../../features/backup/presentation/cubit/backup_cubit.dart';
 import '../../features/dashboard/presentation/cubit/dashboard_cubit.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
@@ -19,6 +21,10 @@ import '../../features/transfers/presentation/cubit/transfers_cubit.dart';
 import '../../features/transfers/presentation/pages/transfers_page.dart';
 import '../../features/ziad_cards/presentation/cubit/ziad_cards_cubit.dart';
 import '../../features/ziad_cards/presentation/pages/ziad_cards_page.dart';
+import '../../features/loans/presentation/cubit/loans_cubit.dart';
+import '../../features/loans/presentation/pages/loans_page.dart';
+import '../../features/profit_distribution/presentation/cubit/distribution_cubit.dart';
+import '../../features/profit_distribution/presentation/pages/distribution_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -27,15 +33,71 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WindowListener {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    windowManager.setPreventClose(true);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  Future<void> onWindowClose() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: const Row(children: [
+          Icon(Icons.exit_to_app, color: Color(0xFFE53935)),
+          SizedBox(width: 10),
+          Text('إغلاق التطبيق'),
+        ]),
+        content: const Text(
+          'هل أنت متأكد أنك تريد إغلاق التطبيق؟',
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.exit_to_app, size: 18),
+            label: const Text('تأكيد الإغلاق'),
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      sl<ObjectBoxStore>().close();
+      await windowManager.setPreventClose(false);
+      await windowManager.close();
+    }
+  }
+
+  static const _navWidth = 90.0;
 
   static const _navItems = [
     (icon: Icons.dashboard, label: 'لوحة التحكم'),
     (icon: Icons.receipt_long, label: 'المعاملات'),
     (icon: Icons.swap_horiz, label: 'التحويلات'),
-    (icon: Icons.credit_card, label: 'بطاقات زياد'),
+    (icon: Icons.credit_card, label: 'فواتير البطاقات'),
     (icon: Icons.output, label: 'الصادرات'),
+    (icon: Icons.handshake, label: 'السلف والديون'),
+    (icon: Icons.pie_chart, label: 'توزيع الأرباح'),
     (icon: Icons.bar_chart, label: 'التقارير'),
     (icon: Icons.settings, label: 'الإعدادات'),
   ];
@@ -69,14 +131,25 @@ class _AppShellState extends State<AppShell> {
         );
       case 5:
         return BlocProvider(
+          create: (_) => sl<LoansCubit>(),
+          child: const LoansPage(),
+        );
+      case 6:
+        return BlocProvider(
+          create: (_) => sl<DistributionCubit>(),
+          child: const DistributionPage(),
+        );
+      case 7:
+        return BlocProvider(
           create: (_) => sl<ReportsCubit>(),
           child: const ReportsPage(),
         );
-      case 6:
+      case 8:
         return MultiBlocProvider(
           providers: [
             BlocProvider(create: (_) => sl<LookupsCubit>()),
             BlocProvider(create: (_) => sl<BackupCubit>()),
+            BlocProvider(create: (_) => sl<LoansCubit>()),
           ],
           child: const SettingsPage(),
         );
@@ -90,66 +163,8 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       body: Row(
         children: [
-          // Navigation Rail
-          Container(
-            decoration: const BoxDecoration(
-              color: AppColors.navRailBg,
-              boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
-            ),
-            child: NavigationRail(
-              backgroundColor: AppColors.navRailBg,
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-              labelType: NavigationRailLabelType.all,
-              leading: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.navRailSelected.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.account_balance,
-                          color: Colors.white, size: 28),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text('شبكة سوفت',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    // Theme toggle
-                    BlocBuilder<ThemeCubit, ThemeMode>(
-                      builder: (ctx, mode) {
-                        final dark = mode == ThemeMode.dark;
-                        return Tooltip(
-                          message: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                          child: IconButton(
-                            icon: Icon(
-                              dark ? Icons.light_mode : Icons.dark_mode,
-                              color: Colors.white70,
-                              size: 20,
-                            ),
-                            onPressed: () => ctx.read<ThemeCubit>().toggle(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              destinations: _navItems
-                  .map((item) => NavigationRailDestination(
-                        icon: Icon(item.icon),
-                        label: Text(item.label),
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                      ))
-                  .toList(),
-            ),
-          ),
+          // Custom scrollable nav rail
+          _buildNavRail(context),
           // Page content
           Expanded(
             child: IndexedStack(
@@ -159,6 +174,106 @@ class _AppShellState extends State<AppShell> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNavRail(BuildContext context) {
+    // Nav rail has fixed width — prevent font scaling from overflowing labels.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+      child: Container(
+      width: _navWidth,
+      decoration: const BoxDecoration(
+        color: AppColors.navRailBg,
+        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
+      ),
+      child: Column(
+        children: [
+          // ── Fixed header ────────────────────────────────────────────────────
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Column(
+                children: [
+                  SvgPicture.asset(
+                    'assets/icons/app_icon.svg',
+                    width: 56,
+                    height: 56,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Divider(color: Colors.white24, height: 1, thickness: 1),
+
+          // ── Scrollable nav items ─────────────────────────────────────────────
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: _navItems.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final item = entry.value;
+                  final selected = _selectedIndex == i;
+                  return Tooltip(
+                    message: item.label,
+                    preferBelow: false,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: InkWell(
+                        onTap: () => setState(() => _selectedIndex = i),
+                        child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 10, horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.navRailSelected.withValues(alpha: 0.25)
+                              : Colors.transparent,
+                          border: selected
+                              ? const Border(
+                                  left: BorderSide(
+                                      color: Colors.white, width: 3))
+                              : null,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              item.icon,
+                              color: selected ? Colors.white : Colors.white60,
+                              size: 20,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              item.label,
+                              style: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : Colors.white60,
+                                fontSize: 8.5,
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+                }).toList(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),   // MediaQuery
     );
   }
 }

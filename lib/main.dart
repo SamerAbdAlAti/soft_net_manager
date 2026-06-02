@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/di/injection_container.dart';
+import 'core/state/date_range_cubit.dart';
+import 'core/state/font_scale_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'features/lookups/data/datasources/lookups_local_datasource.dart';
@@ -45,27 +47,41 @@ class SoftNetApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => ThemeCubit(sl()),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => ThemeCubit(sl())),
+        BlocProvider(create: (_) => sl<DateRangeCubit>()),
+        BlocProvider(create: (_) => sl<FontScaleCubit>()),
+      ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) {
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: MaterialApp(
-              title: 'شبكة سوفت - إدارة مالية',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: themeMode,
-              locale: const Locale('ar'),
-              supportedLocales: const [Locale('ar'), Locale('en')],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              home: const AppShell(),
-            ),
+          return BlocBuilder<FontScaleCubit, double>(
+            builder: (context, fontScale) {
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: MaterialApp(
+                  title: 'شبكة سوفت - إدارة مالية',
+                  debugShowCheckedModeBanner: false,
+                  theme: AppTheme.lightTheme,
+                  darkTheme: AppTheme.darkTheme,
+                  themeMode: themeMode,
+                  locale: const Locale('ar'),
+                  supportedLocales: const [Locale('ar'), Locale('en')],
+                  localizationsDelegates: const [
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(fontScale),
+                    ),
+                    child: child!,
+                  ),
+                  home: const AppShell(),
+                ),
+              );
+            },
           );
         },
       ),

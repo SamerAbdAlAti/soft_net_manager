@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/state/date_range_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_format_utils.dart';
 import '../../../../core/utils/number_format_utils.dart';
 import '../../../../features/lookups/presentation/cubit/lookups_cubit.dart';
 import '../../../../shared/widgets/image_viewer_widget.dart';
-import '../../../../shared/widgets/period_filter_widget.dart';
+import '../../../../shared/widgets/responsive_summary_row.dart';
 import '../../../../shared/widgets/summary_card_widget.dart';
 import '../cubit/linked_outflows_cubit.dart';
 
@@ -23,8 +24,9 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
   @override
   void initState() {
     super.initState();
-    _from = DateFormatUtils.startOfCurrentMonth;
-    _to = DateFormatUtils.today;
+    final range = context.read<DateRangeCubit>().state;
+    _from = range.from;
+    _to = range.to;
     _load();
   }
 
@@ -32,19 +34,16 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<LookupsCubit>()..loadAll(),
-      child: Builder(builder: (ctx) {
-        final lookups = ctx.watch<LookupsCubit>().state;
-        return Scaffold(
-          appBar: AppBar(title: const Text('الصادرات المرتبطة')),
-          body: Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: PeriodFilterWidget(from: _from, to: _to,
-                onFromChanged: (d) { setState(() => _from = d); _load(); },
-                onToChanged: (d) { setState(() => _to = d); _load(); }),
-            ),
+    return BlocListener<DateRangeCubit, DateRangeState>(
+      listenWhen: (prev, curr) => curr.from != _from || curr.to != _to,
+      listener: (_, state) { setState(() { _from = state.from; _to = state.to; }); _load(); },
+      child: BlocProvider(
+        create: (_) => sl<LookupsCubit>()..loadAll(),
+        child: Builder(builder: (ctx) {
+          final lookups = ctx.watch<LookupsCubit>().state;
+          return Scaffold(
+            appBar: AppBar(title: const Text('الصادرات المرتبطة')),
+            body: Column(children: [
             Expanded(child: BlocBuilder<LinkedOutflowsCubit, LinkedOutflowsState>(
               builder: (context, state) {
                 if (state is LinkedOutflowsLoading) return const Center(child: CircularProgressIndicator());
@@ -55,24 +54,16 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // Summary cards
-                    Row(children: [
-                      Expanded(child: SummaryCard(
-                        title: 'صادر التحويلات المؤكدة',
+                    ResponsiveSummaryRow(cards: [
+                      SummaryCard(title: 'صادر التحويلات المؤكدة',
                         value: NumberFormatUtils.formatAmount(state.transferTotal),
-                        icon: Icons.send, color: AppColors.pendingOrange,
-                      )),
-                      const SizedBox(width: 12),
-                      Expanded(child: SummaryCard(
-                        title: 'إجمالي زياد مرتجى',
+                        icon: Icons.send, color: AppColors.pendingOrange),
+                      SummaryCard(title: 'إجمالي فواتير البطاقات',
                         value: NumberFormatUtils.formatAmount(state.ziadTotal),
-                        icon: Icons.credit_card, color: Colors.purple,
-                      )),
-                      const SizedBox(width: 12),
-                      Expanded(child: SummaryCard(
-                        title: 'الإجمالي الكلي',
+                        icon: Icons.credit_card, color: Colors.purple),
+                      SummaryCard(title: 'الإجمالي الكلي',
                         value: NumberFormatUtils.formatAmount(state.grandTotal),
-                        icon: Icons.account_balance, color: AppColors.expenseRed,
-                      )),
+                        icon: Icons.account_balance, color: AppColors.expenseRed),
                     ]),
                     const SizedBox(height: 20),
                     // Confirmed transfers
@@ -112,7 +103,7 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
                       ),
                     const SizedBox(height: 20),
                     // Ziad cards
-                    const Text('بطاقات زياد مرتجى', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    const Text('فواتير البطاقات', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primary)),
                     const SizedBox(height: 8),
                     if (state.ziadCards.isEmpty)
                       Padding(padding: const EdgeInsets.all(16), child: Text('لا توجد بطاقات', style: TextStyle(color: context.colors.textSecondary)))
@@ -151,6 +142,7 @@ class _LinkedOutflowsPageState extends State<LinkedOutflowsPage> {
           ]),
         );
       }),
-    );
+    ),
+  );
   }
 }

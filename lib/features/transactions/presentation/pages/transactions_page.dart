@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/state/date_range_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_format_utils.dart';
 import '../../../../core/utils/number_format_utils.dart';
@@ -11,7 +12,6 @@ import '../../../../shared/widgets/confirm_dialog.dart';
 import '../../../../shared/widgets/form_fields/amount_field.dart';
 import '../../../../shared/widgets/form_fields/date_field.dart';
 import '../../../../shared/widgets/form_fields/dropdown_field.dart';
-import '../../../../shared/widgets/period_filter_widget.dart';
 import '../../domain/entities/transaction_entity.dart';
 import '../cubit/transactions_cubit.dart';
 
@@ -36,8 +36,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
   @override
   void initState() {
     super.initState();
-    _from = DateFormatUtils.startOfCurrentMonth;
-    _to = DateFormatUtils.today;
+    final range = context.read<DateRangeCubit>().state;
+    _from = range.from;
+    _to = range.to;
     _scrollCtrl.addListener(_onScroll);
     _load();
   }
@@ -66,11 +67,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<LookupsCubit>()..loadAll(),
-      child: Builder(builder: (ctx) {
-        final lookups = ctx.watch<LookupsCubit>().state;
-        return Scaffold(
+    return BlocListener<DateRangeCubit, DateRangeState>(
+      listenWhen: (prev, curr) => curr.from != _from || curr.to != _to,
+      listener: (_, state) { setState(() { _from = state.from; _to = state.to; }); _load(); },
+      child: BlocProvider(
+        create: (_) => sl<LookupsCubit>()..loadAll(),
+        child: Builder(builder: (ctx) {
+          final lookups = ctx.watch<LookupsCubit>().state;
+          return Scaffold(
           appBar: AppBar(title: const Text('المعاملات')),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _showDialog(ctx, null, lookups),
@@ -84,7 +88,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
             ],
           ),
         );
-      }),
+        }),
+      ),
     );
   }
 
@@ -96,12 +101,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
-            PeriodFilterWidget(
-              from: _from, to: _to,
-              onFromChanged: (d) { setState(() => _from = d); _load(); },
-              onToChanged: (d) { setState(() => _to = d); _load(); },
-            ),
-            const SizedBox(height: 8),
             Row(children: [
               Expanded(child: _filterDropdown<int?>(
                 'الشركة', _companyId,
@@ -180,7 +179,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         final items = state.items;
         final visible = items.take(_displayCount).toList();
 
-        // Compute cumulative balances
+        // Compute cumulative balances for all items
         double cumulative = 0;
         final cumulatives = <double>[];
         for (final tx in items) {
@@ -190,75 +189,51 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
         return SingleChildScrollView(
           controller: _scrollCtrl,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  columnSpacing: 12,
-                  dataRowMinHeight: 40,
-                  dataRowMaxHeight: 52,
-                  columns: const [
-                    DataColumn(label: Text('التاريخ')),
-                    DataColumn(label: Text('الشركة')),
-                    DataColumn(label: Text('الحساب')),
-                    DataColumn(label: Text('النوع')),
-                    DataColumn(label: Text('المبلغ'), numeric: true),
-                    DataColumn(label: Text('العملة')),
-                    DataColumn(label: Text('البيان')),
-                    DataColumn(label: Text('الفئة')),
-                    DataColumn(label: Text('دخل'), numeric: true),
-                    DataColumn(label: Text('مصروف'), numeric: true),
-                    DataColumn(label: Text('الرصيد التراكمي'), numeric: true),
-                    DataColumn(label: Text('ملاحظة')),
-                    DataColumn(label: Text('إجراءات')),
-                  ],
-                  rows: List.generate(visible.length, (i) {
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  const _TransactionTableHeader(),
+                  ...List.generate(visible.length, (i) {
                     final tx = visible[i];
                     final company = loaded?.companies.where((c) => c.id == tx.companyId).firstOrNull;
                     final account = loaded?.accounts.where((a) => a.id == tx.accountId).firstOrNull;
                     final currency = loaded?.currencies.where((c) => c.id == tx.currencyId).firstOrNull;
                     final category = loaded?.categories.where((c) => c.id == tx.categoryId).firstOrNull;
                     final cum = cumulatives[i];
-                    final isIncome = tx.type == 'دخل';
-
-                    return DataRow(cells: [
-                      DataCell(Text(DateFormatUtils.formatDate(tx.date), style: const TextStyle(fontSize: 12))),
-                      DataCell(Text(company?.name ?? '—', style: const TextStyle(fontSize: 12))),
-                      DataCell(Text(account?.name ?? '—', style: const TextStyle(fontSize: 12))),
-                      DataCell(Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (isIncome ? AppColors.incomeGreen : AppColors.expenseRed).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
+                    return _TransactionRow(
+                      transaction: tx,
+                      companyName: company?.name ?? '—',
+                      accountName: account?.name ?? '—',
+                      currencySymbol: currency?.symbol ?? '—',
+                      currencyName: currency?.name ?? '—',
+                      categoryName: category?.name ?? '—',
+                      cumulativeBalance: cum,
+                      isEven: i.isEven,
+                      onEdit: () => _showDialog(context, tx, lookups),
+                      onDelete: () async {
+                        if (await showConfirmDialog(context)) {
+                          if (context.mounted) context.read<TransactionsCubit>().delete(tx.id);
+                        }
+                      },
+                      onDetails: () => showDialog(
+                        context: context,
+                        builder: (_) => _TransactionDetailsDialog(
+                          transaction: tx,
+                          companyName: company?.name ?? '—',
+                          accountName: account?.name ?? '—',
+                          currencyName: currency?.name ?? '—',
+                          currencySymbol: currency?.symbol ?? '—',
+                          categoryName: category?.name ?? '—',
+                          cumulativeBalance: cum,
                         ),
-                        child: Text(tx.type, style: TextStyle(fontSize: 11, color: isIncome ? AppColors.incomeGreen : AppColors.expenseRed, fontWeight: FontWeight.w600)),
-                      )),
-                      DataCell(Text(NumberFormatUtils.formatAmount(tx.amount), style: const TextStyle(fontSize: 12))),
-                      DataCell(Text(currency?.symbol ?? '—', style: const TextStyle(fontSize: 12))),
-                      DataCell(SizedBox(width: 120, child: Text(tx.description, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                      DataCell(Text(category?.name ?? '—', style: const TextStyle(fontSize: 12))),
-                      DataCell(Text(isIncome ? NumberFormatUtils.formatAmount(tx.amount) : '—',
-                          style: const TextStyle(fontSize: 12, color: AppColors.incomeGreen))),
-                      DataCell(Text(!isIncome ? NumberFormatUtils.formatAmount(tx.amount) : '—',
-                          style: const TextStyle(fontSize: 12, color: AppColors.expenseRed))),
-                      DataCell(Text(NumberFormatUtils.formatAmount(cum),
-                          style: TextStyle(fontSize: 12, color: cum >= 0 ? AppColors.incomeGreen : AppColors.expenseRed, fontWeight: FontWeight.w600))),
-                      DataCell(SizedBox(width: 100, child: Text(tx.note, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                      DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(icon: const Icon(Icons.edit, size: 16), color: AppColors.primary,
-                            onPressed: () => _showDialog(context, tx, lookups)),
-                        IconButton(icon: const Icon(Icons.delete, size: 16), color: AppColors.expenseRed,
-                            onPressed: () async {
-                              if (await showConfirmDialog(context)) {
-                                if (context.mounted) context.read<TransactionsCubit>().delete(tx.id);
-                              }
-                            }),
-                      ])),
-                    ]);
+                      ),
+                    );
                   }),
-                ),
+                ]),
               ),
               if (_displayCount < items.length)
                 const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
@@ -440,6 +415,459 @@ class _TransactionDialogState extends State<_TransactionDialog> {
           child: const Text('حفظ'),
         ),
       ],
+    );
+  }
+}
+
+// ─── Transaction Table Header ─────────────────────────────────────────────────
+
+class _TransactionTableHeader extends StatelessWidget {
+  const _TransactionTableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: context.colors.headerBg,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      child: Row(children: [
+        SizedBox(
+          width: 72,
+          child: Text('النوع',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 100,
+          child: Text('التاريخ',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('الشركة',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('البيان',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 110,
+          child: Text('المبلغ',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 120,
+          child: Text('الرصيد التراكمي',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 100,
+          child: Text('إجراءات',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+      ]),
+    );
+  }
+}
+
+// ─── Transaction Row ──────────────────────────────────────────────────────────
+
+class _TransactionRow extends StatelessWidget {
+  final TransactionEntity transaction;
+  final String companyName;
+  final String accountName;
+  final String currencySymbol;
+  final String currencyName;
+  final String categoryName;
+  final double cumulativeBalance;
+  final bool isEven;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final VoidCallback onDetails;
+
+  const _TransactionRow({
+    required this.transaction,
+    required this.companyName,
+    required this.accountName,
+    required this.currencySymbol,
+    required this.currencyName,
+    required this.categoryName,
+    required this.cumulativeBalance,
+    required this.isEven,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onDetails,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isIncome = transaction.type == 'دخل';
+    final typeColor = isIncome ? AppColors.incomeGreen : AppColors.expenseRed;
+    final amountColor = isIncome ? AppColors.incomeGreen : AppColors.expenseRed;
+    final cumColor = cumulativeBalance >= 0 ? AppColors.incomeGreen : AppColors.expenseRed;
+    final rowBg = isEven
+        ? context.colors.card.withValues(alpha: 0.4)
+        : Colors.transparent;
+
+    return InkWell(
+      onTap: onDetails,
+      child: Container(
+        decoration: BoxDecoration(
+          color: rowBg,
+          border: Border(
+            bottom: BorderSide(color: context.colors.divider, width: 0.5),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+        child: Row(children: [
+          SizedBox(
+            width: 72,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                color: typeColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                transaction.type,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: typeColor),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 100,
+            child: Text(
+              DateFormatUtils.formatDate(transaction.date),
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              companyName,
+              style: TextStyle(fontSize: 12, color: context.colors.textPrimary),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              transaction.description,
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(
+            width: 110,
+            child: Text(
+              '${NumberFormatUtils.formatAmount(transaction.amount)} $currencySymbol',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: amountColor),
+            ),
+          ),
+          SizedBox(
+            width: 120,
+            child: Text(
+              NumberFormatUtils.formatAmount(cumulativeBalance),
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: cumColor),
+            ),
+          ),
+          SizedBox(
+            width: 100,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    color: Colors.teal,
+                    onPressed: onDetails,
+                    tooltip: 'تفاصيل',
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    color: AppColors.primary,
+                    onPressed: onEdit,
+                    tooltip: 'تعديل',
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    color: AppColors.expenseRed,
+                    onPressed: onDelete,
+                    tooltip: 'حذف',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ─── Transaction Details Dialog ───────────────────────────────────────────────
+
+class _TransactionDetailsDialog extends StatelessWidget {
+  final TransactionEntity transaction;
+  final String companyName;
+  final String accountName;
+  final String currencyName;
+  final String currencySymbol;
+  final String categoryName;
+  final double cumulativeBalance;
+
+  const _TransactionDetailsDialog({
+    required this.transaction,
+    required this.companyName,
+    required this.accountName,
+    required this.currencyName,
+    required this.currencySymbol,
+    required this.categoryName,
+    required this.cumulativeBalance,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isIncome = transaction.type == 'دخل';
+    final typeColor = isIncome ? AppColors.incomeGreen : AppColors.expenseRed;
+    final cumColor = cumulativeBalance >= 0 ? AppColors.incomeGreen : AppColors.expenseRed;
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Container(
+              width: double.infinity,
+              color: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+              child: Row(children: [
+                const Icon(Icons.receipt_long, color: Colors.white, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${NumberFormatUtils.formatAmount(transaction.amount)} $currencySymbol',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          DateFormatUtils.formatDate(transaction.date),
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 13),
+                        ),
+                      ]),
+                ),
+              ]),
+            ),
+            // Body
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    _TxDetailRow(
+                        icon: Icons.calendar_today,
+                        label: 'التاريخ',
+                        value: DateFormatUtils.formatDate(transaction.date)),
+                    _TxDetailRow(
+                        icon: Icons.business,
+                        label: 'الشركة',
+                        value: companyName),
+                    _TxDetailRow(
+                        icon: Icons.account_balance,
+                        label: 'الحساب',
+                        value: accountName),
+                    _TxDetailRow(
+                        icon: Icons.category_outlined,
+                        label: 'الفئة',
+                        value: categoryName),
+                    _TxDetailRow(
+                        icon: Icons.monetization_on_outlined,
+                        label: 'العملة',
+                        value: '$currencyName ($currencySymbol)'),
+                    _TxDetailRowWidget(
+                      icon: Icons.swap_vert,
+                      label: 'النوع',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: typeColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: typeColor),
+                        ),
+                        child: Text(
+                          transaction.type,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: typeColor),
+                        ),
+                      ),
+                    ),
+                    _TxDetailRow(
+                        icon: Icons.attach_money,
+                        label: 'المبلغ',
+                        value: NumberFormatUtils.formatAmount(transaction.amount)),
+                    _TxDetailRow(
+                        icon: Icons.notes,
+                        label: 'البيان',
+                        value: transaction.description),
+                    if (transaction.note.isNotEmpty)
+                      _TxDetailRow(
+                          icon: Icons.comment_outlined,
+                          label: 'ملاحظة',
+                          value: transaction.note),
+                    _TxDetailRowWidget(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label: 'الرصيد التراكمي',
+                      child: Text(
+                        NumberFormatUtils.formatAmount(cumulativeBalance),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: cumColor),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Close button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إغلاق'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Shared detail row helpers (transactions) ─────────────────────────────────
+
+class _TxDetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _TxDetailRow(
+      {required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 16, color: context.colors.textSecondary),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 13, color: context.colors.textSecondary)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: context.colors.textPrimary)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _TxDetailRowWidget extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget child;
+
+  const _TxDetailRowWidget(
+      {required this.icon, required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Icon(icon, size: 16, color: context.colors.textSecondary),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 13, color: context.colors.textSecondary)),
+        ),
+        child,
+      ]),
     );
   }
 }

@@ -21,7 +21,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get transfers => 'التحويلات';
 
   @override
-  String get ziadCards => 'بطاقات زياد مرتجى';
+  String get ziadCards => 'فواتير البطاقات';
 
   @override
   String get linkedOutflows => 'الصادرات المرتبطة';
@@ -204,7 +204,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get confirmedTransfers => 'الصادرات - التحويلات المؤكدة';
 
   @override
-  String get ziadCardsSummary => 'إجمالي بطاقات زياد مرتجى';
+  String get ziadCardsSummary => 'إجمالي فواتير البطاقات';
 
   @override
   String get totalOutflows => 'الإجمالي الكلي';

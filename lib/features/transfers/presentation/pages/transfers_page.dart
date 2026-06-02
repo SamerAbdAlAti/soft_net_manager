@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/state/date_range_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_format_utils.dart';
 import '../../../../core/utils/number_format_utils.dart';
@@ -16,7 +17,6 @@ import '../../../../shared/widgets/form_fields/amount_field.dart';
 import '../../../../shared/widgets/form_fields/date_field.dart';
 import '../../../../shared/widgets/form_fields/dropdown_field.dart';
 import '../../../../shared/widgets/image_viewer_widget.dart';
-import '../../../../shared/widgets/period_filter_widget.dart';
 import '../../domain/entities/transfer_entity.dart';
 import '../cubit/transfers_cubit.dart';
 
@@ -39,8 +39,9 @@ class _TransfersPageState extends State<TransfersPage> {
   @override
   void initState() {
     super.initState();
-    _from = DateFormatUtils.startOfCurrentMonth;
-    _to = DateFormatUtils.today;
+    final range = context.read<DateRangeCubit>().state;
+    _from = range.from;
+    _to = range.to;
     _scrollCtrl.addListener(() {
       if (_scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 200) {
         setState(() => _displayCount += AppConstants.pageSize);
@@ -62,11 +63,14 @@ class _TransfersPageState extends State<TransfersPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<LookupsCubit>()..loadAll(),
-      child: Builder(builder: (ctx) {
-        final lookups = ctx.watch<LookupsCubit>().state;
-        return Scaffold(
+    return BlocListener<DateRangeCubit, DateRangeState>(
+      listenWhen: (prev, curr) => curr.from != _from || curr.to != _to,
+      listener: (_, state) { setState(() { _from = state.from; _to = state.to; }); _load(); },
+      child: BlocProvider(
+        create: (_) => sl<LookupsCubit>()..loadAll(),
+        child: Builder(builder: (ctx) {
+          final lookups = ctx.watch<LookupsCubit>().state;
+          return Scaffold(
           appBar: AppBar(title: const Text('التحويلات')),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _showDialog(ctx, null, lookups),
@@ -77,7 +81,8 @@ class _TransfersPageState extends State<TransfersPage> {
             Expanded(child: _buildTable(ctx, lookups)),
           ]),
         );
-      }),
+        }),
+      ),
     );
   }
 
@@ -88,10 +93,6 @@ class _TransfersPageState extends State<TransfersPage> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(children: [
-          PeriodFilterWidget(from: _from, to: _to,
-            onFromChanged: (d) { setState(() => _from = d); _load(); },
-            onToChanged: (d) { setState(() => _to = d); _load(); }),
-          const SizedBox(height: 8),
           Row(children: [
             Expanded(child: DropdownButtonFormField<int?>(
               initialValue: _companyId, isDense: true,
@@ -148,66 +149,46 @@ class _TransfersPageState extends State<TransfersPage> {
 
         return SingleChildScrollView(
           controller: _scrollCtrl,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 12,
-                columns: const [
-                  DataColumn(label: Text('التاريخ/الوقت')),
-                  DataColumn(label: Text('من')),
-                  DataColumn(label: Text('قيمة الحوالة'), numeric: true),
-                  DataColumn(label: Text('العملة')),
-                  DataColumn(label: Text('الحساب')),
-                  DataColumn(label: Text('البيان')),
-                  DataColumn(label: Text('وذلك عن')),
-                  DataColumn(label: Text('الحالة')),
-                  DataColumn(label: Text('الصورة')),
-                  DataColumn(label: Text('إجراءات')),
-                ],
-                rows: items.map((t) {
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                const _TransferTableHeader(),
+                ...List.generate(items.length, (i) {
+                  final t = items[i];
                   final company = loaded?.companies.where((c) => c.id == t.fromCompanyId).firstOrNull;
                   final account = loaded?.accounts.where((a) => a.id == t.accountId).firstOrNull;
                   final currency = loaded?.currencies.where((c) => c.id == t.currencyId).firstOrNull;
-                  return DataRow(cells: [
-                    DataCell(Text(DateFormatUtils.formatDateTime(t.dateTime), style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(company?.name ?? '—', style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(NumberFormatUtils.formatAmount(t.amount), style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(currency?.symbol ?? '—', style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(account?.name ?? '—', style: const TextStyle(fontSize: 12))),
-                    DataCell(SizedBox(width: 100, child: Text(t.description, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                    DataCell(SizedBox(width: 100, child: Text(t.purpose, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
-                    DataCell(DropdownButton<String>(
-                      value: t.status,
-                      isDense: true,
-                      underline: const SizedBox(),
-                      style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600,
-                        color: t.status == AppConstants.statusConfirmed ? AppColors.incomeGreen : AppColors.pendingOrange,
+                  return _TransferRow(
+                    transfer: t,
+                    companyName: company?.name ?? '—',
+                    accountName: account?.name ?? '—',
+                    currencySymbol: currency?.symbol ?? '—',
+                    isEven: i.isEven,
+                    onEdit: () => _showDialog(context, t, lookups),
+                    onDelete: () async {
+                      if (await showConfirmDialog(context)) {
+                        if (context.mounted) context.read<TransfersCubit>().delete(t.id);
+                      }
+                    },
+                    onStatusChanged: (v) {
+                      if (v != null) context.read<TransfersCubit>().changeStatus(t.id, v);
+                    },
+                    onDetails: () => showDialog(
+                      context: context,
+                      builder: (_) => _TransferDetailsDialog(
+                        transfer: t,
+                        companyName: company?.name ?? '—',
+                        accountName: account?.name ?? '—',
+                        currencyName: currency?.name ?? '—',
+                        currencySymbol: currency?.symbol ?? '—',
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'لم يتم التحويل', child: Text('لم يتم التحويل')),
-                        DropdownMenuItem(value: 'تم التحويل', child: Text('تم التحويل')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) context.read<TransfersCubit>().changeStatus(t.id, v);
-                      },
-                    )),
-                    DataCell(ImageThumbnail(filePath: t.imageFilePath)),
-                    DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(icon: const Icon(Icons.edit, size: 16), color: AppColors.primary,
-                          onPressed: () => _showDialog(context, t, lookups)),
-                      IconButton(icon: const Icon(Icons.delete, size: 16), color: AppColors.expenseRed,
-                          onPressed: () async {
-                            if (await showConfirmDialog(context)) {
-                              if (context.mounted) context.read<TransfersCubit>().delete(t.id);
-                            }
-                          }),
-                    ])),
-                  ]);
-                }).toList(),
-              ),
+                    ),
+                  );
+                }),
+              ]),
             ),
             if (_displayCount < state.items.length)
               const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
@@ -381,6 +362,432 @@ class _TransferDialogState extends State<_TransferDialog> {
           child: const Text('حفظ'),
         ),
       ],
+    );
+  }
+}
+
+// ─── Transfer Table Header ────────────────────────────────────────────────────
+
+class _TransferTableHeader extends StatelessWidget {
+  const _TransferTableHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: context.colors.headerBg,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      child: Row(children: [
+        SizedBox(
+          width: 110,
+          child: Text('التاريخ/الوقت',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('من',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('البيان',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 130,
+          child: Text('المبلغ',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 145,
+          child: Text('الحالة',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+        SizedBox(
+          width: 100,
+          child: Text('إجراءات',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary)),
+        ),
+      ]),
+    );
+  }
+}
+
+// ─── Transfer Row ─────────────────────────────────────────────────────────────
+
+class _TransferRow extends StatelessWidget {
+  final TransferEntity transfer;
+  final String companyName;
+  final String accountName;
+  final String currencySymbol;
+  final bool isEven;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<String?> onStatusChanged;
+  final VoidCallback onDetails;
+
+  const _TransferRow({
+    required this.transfer,
+    required this.companyName,
+    required this.accountName,
+    required this.currencySymbol,
+    required this.isEven,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onStatusChanged,
+    required this.onDetails,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isConfirmed = transfer.status == AppConstants.statusConfirmed;
+    final statusColor = isConfirmed ? AppColors.incomeGreen : AppColors.pendingOrange;
+    final rowBg = isEven
+        ? context.colors.card.withValues(alpha: 0.4)
+        : Colors.transparent;
+
+    return InkWell(
+      onTap: onDetails,
+      child: Container(
+        decoration: BoxDecoration(
+          color: rowBg,
+          border: Border(
+            bottom: BorderSide(color: context.colors.divider, width: 0.5),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+        child: Row(children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              DateFormatUtils.formatDateTime(transfer.dateTime),
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              companyName,
+              style: TextStyle(fontSize: 12, color: context.colors.textPrimary),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              transfer.description,
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(
+            width: 130,
+            child: Text(
+              '${NumberFormatUtils.formatAmount(transfer.amount)} $currencySymbol',
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.incomeGreen),
+            ),
+          ),
+          SizedBox(
+            width: 145,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: statusColor, width: 1.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Theme(
+                  data: Theme.of(context).copyWith(focusColor: Colors.transparent),
+                  child: DropdownButton<String>(
+                    value: transfer.status,
+                    isDense: true,
+                    underline: const SizedBox(),
+                    borderRadius: BorderRadius.circular(6),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'لم يتم التحويل', child: Text('لم يتم التحويل')),
+                      DropdownMenuItem(
+                          value: 'تم التحويل', child: Text('تم التحويل')),
+                    ],
+                    onChanged: onStatusChanged,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 100,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    color: Colors.teal,
+                    onPressed: onDetails,
+                    tooltip: 'تفاصيل',
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    color: AppColors.primary,
+                    onPressed: onEdit,
+                    tooltip: 'تعديل',
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    color: AppColors.expenseRed,
+                    onPressed: onDelete,
+                    tooltip: 'حذف',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ─── Transfer Details Dialog ──────────────────────────────────────────────────
+
+class _TransferDetailsDialog extends StatelessWidget {
+  final TransferEntity transfer;
+  final String companyName;
+  final String accountName;
+  final String currencyName;
+  final String currencySymbol;
+
+  const _TransferDetailsDialog({
+    required this.transfer,
+    required this.companyName,
+    required this.accountName,
+    required this.currencyName,
+    required this.currencySymbol,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isConfirmed = transfer.status == AppConstants.statusConfirmed;
+    final statusColor = isConfirmed ? AppColors.incomeGreen : AppColors.pendingOrange;
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header
+            Container(
+              width: double.infinity,
+              color: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+              child: Row(children: [
+                const Icon(Icons.swap_horiz, color: Colors.white, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      '${NumberFormatUtils.formatAmount(transfer.amount)} $currencySymbol',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormatUtils.formatDateTime(transfer.dateTime),
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+            // Body
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    _DetailRow(
+                        icon: Icons.calendar_today,
+                        label: 'التاريخ/الوقت',
+                        value: DateFormatUtils.formatDateTime(transfer.dateTime)),
+                    _DetailRow(
+                        icon: Icons.business,
+                        label: 'الشركة',
+                        value: companyName),
+                    _DetailRow(
+                        icon: Icons.account_balance,
+                        label: 'الحساب',
+                        value: accountName),
+                    _DetailRow(
+                        icon: Icons.monetization_on_outlined,
+                        label: 'العملة',
+                        value: '$currencyName ($currencySymbol)'),
+                    _DetailRow(
+                        icon: Icons.attach_money,
+                        label: 'المبلغ',
+                        value: NumberFormatUtils.formatAmount(transfer.amount)),
+                    _DetailRow(
+                        icon: Icons.notes,
+                        label: 'البيان',
+                        value: transfer.description),
+                    if (transfer.purpose.isNotEmpty)
+                      _DetailRow(
+                          icon: Icons.info_outline,
+                          label: 'وذلك عن',
+                          value: transfer.purpose),
+                    if (transfer.notes.isNotEmpty)
+                      _DetailRow(
+                          icon: Icons.comment_outlined,
+                          label: 'الملاحظات',
+                          value: transfer.notes),
+                    _DetailRowWidget(
+                      icon: Icons.check_circle_outline,
+                      label: 'الحالة',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: statusColor),
+                        ),
+                        child: Text(
+                          transfer.status,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: statusColor),
+                        ),
+                      ),
+                    ),
+                    if (transfer.imageFilePath.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ImageThumbnail(filePath: transfer.imageFilePath, size: 80),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            // Close button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إغلاق'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Shared detail row helpers ────────────────────────────────────────────────
+
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _DetailRow({required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 16, color: context.colors.textSecondary),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: TextStyle(fontSize: 13, color: context.colors.textSecondary)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: context.colors.textPrimary)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DetailRowWidget extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget child;
+
+  const _DetailRowWidget(
+      {required this.icon, required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Icon(icon, size: 16, color: context.colors.textSecondary),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: TextStyle(fontSize: 13, color: context.colors.textSecondary)),
+        ),
+        child,
+      ]),
     );
   }
 }

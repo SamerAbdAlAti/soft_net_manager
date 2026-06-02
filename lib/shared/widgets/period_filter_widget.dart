@@ -7,6 +7,7 @@ class PeriodFilterWidget extends StatelessWidget {
   final DateTime to;
   final ValueChanged<DateTime> onFromChanged;
   final ValueChanged<DateTime> onToChanged;
+  final void Function(DateTime from, DateTime to)? onRangeChanged;
 
   const PeriodFilterWidget({
     super.key,
@@ -14,11 +15,13 @@ class PeriodFilterWidget extends StatelessWidget {
     required this.to,
     required this.onFromChanged,
     required this.onToChanged,
+    this.onRangeChanged,
   });
 
   static final _fmt = DateFormat('dd/MM/yyyy');
 
-  Future<void> _pickDate(BuildContext context, DateTime current, ValueChanged<DateTime> onChanged) async {
+  Future<void> _pickDate(
+      BuildContext context, DateTime current, ValueChanged<DateTime> onChanged) async {
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
@@ -39,7 +42,8 @@ class PeriodFilterWidget extends StatelessWidget {
           children: [
             const Icon(Icons.date_range, color: AppColors.primary, size: 20),
             const SizedBox(width: 8),
-            const Text('الفترة:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            const Text('الفترة:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             const SizedBox(width: 12),
             _DateButton(
               label: 'من: ${_fmt.format(from)}',
@@ -47,7 +51,8 @@ class PeriodFilterWidget extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text('—', style: TextStyle(color: context.colors.textSecondary)),
+              child: Text('—',
+                  style: TextStyle(color: context.colors.textSecondary)),
             ),
             _DateButton(
               label: 'إلى: ${_fmt.format(to)}',
@@ -67,17 +72,24 @@ class _DateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
-          borderRadius: BorderRadius.circular(6),
-          color: AppColors.primary.withValues(alpha: 0.05),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(6),
+            color: AppColors.primary.withValues(alpha: 0.05),
+          ),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w500)),
         ),
-        child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w500)),
       ),
     );
   }

@@ -295,9 +295,225 @@
         }
       ],
       "relations": []
+    },
+    {
+      "id": "8:8697031149118196421",
+      "lastPropertyId": "10:6726733020261819918",
+      "name": "LoanEntryOb",
+      "properties": [
+        {
+          "id": "1:2073703209977041123",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:174264511724469565",
+          "name": "partnerId",
+          "type": 6
+        },
+        {
+          "id": "3:3018711974196112455",
+          "name": "companyId",
+          "type": 6
+        },
+        {
+          "id": "4:5546571903041238390",
+          "name": "currencyId",
+          "type": 6
+        },
+        {
+          "id": "5:1860977704304488736",
+          "name": "amount",
+          "type": 8
+        },
+        {
+          "id": "6:8993815364639991716",
+          "name": "date",
+          "type": 10
+        },
+        {
+          "id": "7:2829427353844766464",
+          "name": "entryType",
+          "type": 9
+        },
+        {
+          "id": "8:7392922747224909596",
+          "name": "description",
+          "type": 9
+        },
+        {
+          "id": "9:3039018393128749235",
+          "name": "note",
+          "type": 9
+        },
+        {
+          "id": "10:6726733020261819918",
+          "name": "isDeleted",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "9:8445072063913896045",
+      "lastPropertyId": "6:6354762089896302730",
+      "name": "PartnerOb",
+      "properties": [
+        {
+          "id": "1:8772476617405716254",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:3351869413655560854",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "3:8746090389211451180",
+          "name": "phone",
+          "type": 9
+        },
+        {
+          "id": "4:6092596877206298465",
+          "name": "isActive",
+          "type": 1
+        },
+        {
+          "id": "5:4214547514802731056",
+          "name": "isDeleted",
+          "type": 1
+        },
+        {
+          "id": "6:6354762089896302730",
+          "name": "sharePercentage",
+          "type": 8
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "10:6968548086435581122",
+      "lastPropertyId": "7:4804330339272388068",
+      "name": "DistributionOb",
+      "properties": [
+        {
+          "id": "1:3863429975788326902",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6102789683479400279",
+          "name": "fromDate",
+          "type": 10
+        },
+        {
+          "id": "3:6242583440644295104",
+          "name": "toDate",
+          "type": 10
+        },
+        {
+          "id": "4:1200888574115096783",
+          "name": "totalNetProfit",
+          "type": 8
+        },
+        {
+          "id": "5:5611147149856202486",
+          "name": "note",
+          "type": 9
+        },
+        {
+          "id": "6:3866907533167203928",
+          "name": "createdAt",
+          "type": 10
+        },
+        {
+          "id": "7:4804330339272388068",
+          "name": "isDeleted",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "11:2363035704660764726",
+      "lastPropertyId": "13:8079641021107771232",
+      "name": "PartnerPaymentOb",
+      "properties": [
+        {
+          "id": "1:1136780326880665896",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:7085478049741946147",
+          "name": "distributionId",
+          "type": 6
+        },
+        {
+          "id": "3:2506596416822496343",
+          "name": "partnerId",
+          "type": 6
+        },
+        {
+          "id": "4:5288116004326259077",
+          "name": "sharePercentage",
+          "type": 8
+        },
+        {
+          "id": "5:1377102910024727583",
+          "name": "calculatedAmount",
+          "type": 8
+        },
+        {
+          "id": "6:4974507426288563656",
+          "name": "cashPaid",
+          "type": 8
+        },
+        {
+          "id": "7:3106434537586508117",
+          "name": "loanRepayment",
+          "type": 8
+        },
+        {
+          "id": "8:5023736996001828654",
+          "name": "isPaid",
+          "type": 1
+        },
+        {
+          "id": "9:6164474724857041420",
+          "name": "paidDate",
+          "type": 10
+        },
+        {
+          "id": "10:8003409860085063110",
+          "name": "note",
+          "type": 9
+        },
+        {
+          "id": "11:4936132386717486331",
+          "name": "isDeleted",
+          "type": 1
+        },
+        {
+          "id": "12:4984870957368224511",
+          "name": "accountId",
+          "type": 6
+        },
+        {
+          "id": "13:8079641021107771232",
+          "name": "currencyId",
+          "type": 6
+        }
+      ],
+      "relations": []
     }
   ],
-  "lastEntityId": "7:6110995466413387965",
+  "lastEntityId": "11:2363035704660764726",
   "lastIndexId": "0:0",
   "lastRelationId": "0:0",
   "lastSequenceId": "0:0",

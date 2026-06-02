@@ -1,11 +1,22 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/state/date_range_cubit.dart';
+import '../../../../core/state/font_scale_cubit.dart';
+import '../../../../core/utils/date_format_utils.dart';
 import '../../../../core/seeding/excel_data_seeder.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/theme_cubit.dart';
 import '../../../../features/backup/presentation/cubit/backup_cubit.dart';
+import '../../../../features/loans/domain/entities/partner_entity.dart';
+import '../../../../features/loans/presentation/cubit/loans_cubit.dart';
+import '../../../../objectbox/objectbox_store.dart';
+import '../../../../shared/widgets/confirm_dialog.dart';
+import '../../data/datasources/lookups_local_datasource.dart';
 import '../../domain/entities/account.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/entities/company.dart';
@@ -27,6 +38,16 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
     _tabCtrl = TabController(length: 3, vsync: this);
     context.read<LookupsCubit>().loadAll();
     context.read<BackupCubit>().loadLastBackup();
+    context.read<LoansCubit>().load();
+  }
+
+  @override
+  void didUpdateWidget(SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_tabCtrl.length != 3) {
+      _tabCtrl.dispose();
+      _tabCtrl = TabController(length: 3, vsync: this);
+    }
   }
 
   @override
@@ -44,8 +65,8 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
           indicatorColor: Colors.white,
           tabs: const [
             Tab(icon: Icon(Icons.list), text: 'القوائم المرجعية'),
+            Tab(icon: Icon(Icons.people), text: 'الشركاء'),
             Tab(icon: Icon(Icons.backup), text: 'النسخ الاحتياطي'),
-            Tab(icon: Icon(Icons.upload_file), text: 'استيراد البيانات'),
           ],
         ),
       ),
@@ -53,10 +74,299 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         controller: _tabCtrl,
         children: [
           _LookupsTab(),
+          const _PartnersTab(),
           _BackupTab(),
-          _ImportTab(),
         ],
       ),
+    );
+  }
+}
+
+// ─── Date Preset Section ──────────────────────────────────────────────────────
+
+class _DatePresetSection extends StatefulWidget {
+  const _DatePresetSection();
+  @override
+  State<_DatePresetSection> createState() => _DatePresetSectionState();
+}
+
+class _DatePresetSectionState extends State<_DatePresetSection> {
+  Future<void> _pickDate(DateTime current, bool isFrom) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      locale: const Locale('ar'),
+    );
+    if (!mounted || picked == null) return;
+    final s = context.read<DateRangeCubit>().state;
+    context.read<DateRangeCubit>().setRange(
+      isFrom ? picked : s.from,
+      isFrom ? s.to : picked,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return BlocBuilder<DateRangeCubit, DateRangeState>(
+      builder: (ctx, state) {
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [
+                Icon(Icons.date_range, color: AppColors.primary, size: 18),
+                SizedBox(width: 8),
+                Text('الفترة الزمنية',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              ]),
+              const SizedBox(height: 14),
+              // From / To date pickers
+              Row(children: [
+                const Text('من:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(width: 10),
+                _DatePickerButton(
+                  label: DateFormatUtils.formatDate(state.from),
+                  onTap: () => _pickDate(state.from, true),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('—', style: TextStyle(color: ctx.colors.textSecondary, fontSize: 16)),
+                ),
+                const Text('إلى:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                const SizedBox(width: 10),
+                _DatePickerButton(
+                  label: DateFormatUtils.formatDate(state.to),
+                  onTap: () => _pickDate(state.to, false),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              // Preset buttons
+              const Text('اختيار سريع:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                _PresetChip(
+                  label: 'هذا الشهر',
+                  onTap: () => ctx.read<DateRangeCubit>().setRange(
+                    DateTime(now.year, now.month, 1),
+                    DateFormatUtils.today,
+                  ),
+                ),
+                _PresetChip(
+                  label: 'آخر 3 شهور',
+                  onTap: () => ctx.read<DateRangeCubit>().setRange(
+                    DateTime(now.year, now.month - 2, 1),
+                    DateFormatUtils.today,
+                  ),
+                ),
+                _PresetChip(
+                  label: 'هذا العام',
+                  onTap: () => ctx.read<DateRangeCubit>().setRange(
+                    DateTime(now.year, 1, 1),
+                    DateFormatUtils.today,
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DatePickerButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _DatePickerButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
+            borderRadius: BorderRadius.circular(6),
+            color: AppColors.primary.withValues(alpha: 0.05),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.calendar_today, size: 14, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _PresetChip({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: AppColors.primary.withValues(alpha: 0.12),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+          ),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Font Size Section ────────────────────────────────────────────────────────
+
+class _FontSizeSection extends StatelessWidget {
+  const _FontSizeSection();
+
+  static const _presets = [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+
+  String _pct(double v) => '${(v * 100).round()}%';
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<FontScaleCubit, double>(
+      builder: (ctx, scale) {
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.text_fields, color: AppColors.primary, size: 18),
+                const SizedBox(width: 8),
+                const Text('حجم الخط',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(_pct(scale),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              // Slider
+              SliderTheme(
+                data: SliderTheme.of(ctx).copyWith(
+                  activeTrackColor: AppColors.primary,
+                  thumbColor: AppColors.primary,
+                  inactiveTrackColor: AppColors.primary.withValues(alpha: 0.2),
+                  overlayColor: AppColors.primary.withValues(alpha: 0.1),
+                  trackHeight: 3,
+                ),
+                child: Slider(
+                  value: scale,
+                  min: 1.0,
+                  max: 3.0,
+                  divisions: 20,
+                  onChanged: (v) => ctx.read<FontScaleCubit>().setScale(v),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('100%', style: TextStyle(fontSize: 11, color: ctx.colors.textSecondary)),
+                  Text('200%', style: TextStyle(fontSize: 11, color: ctx.colors.textSecondary)),
+                  Text('300%', style: TextStyle(fontSize: 11, color: ctx.colors.textSecondary)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              // Preset chips
+              const Text('اختيار سريع:',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _presets.map((p) {
+                  final active = (scale - p).abs() < 0.01;
+                  return MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: InkWell(
+                      onTap: () => ctx.read<FontScaleCubit>().setScale(p),
+                      borderRadius: BorderRadius.circular(20),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.primary.withValues(alpha: 0.1),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: active ? 1 : 0.3),
+                          ),
+                        ),
+                        child: Text(
+                          _pct(p),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active ? Colors.white : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              // Live preview
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                  color: AppColors.primary.withValues(alpha: 0.04),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('معاينة النص',
+                      style: TextStyle(
+                          fontSize: 11, color: ctx.colors.textSecondary)),
+                  const SizedBox(height: 4),
+                  const Text('شبكة سوفت - إدارة مالية',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  const Text('المعاملات والتحويلات المالية', style: TextStyle(fontSize: 13)),
+                  Text('123,456.78 ₪', style: TextStyle(fontSize: 13, color: ctx.colors.textSecondary)),
+                ]),
+              ),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
@@ -74,41 +384,69 @@ class _LookupsTab extends StatelessWidget {
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _LookupSection<Company>(
-              title: 'الشركات',
-              items: state.companies,
-              getName: (c) => c.name,
-              isActive: (c) => c.isActive,
-              getId: (c) => c.id,
-              onAdd: (name) => ctx.read<LookupsCubit>().addCompanyItem(name),
-              onEdit: (c, name) => ctx.read<LookupsCubit>().updateCompanyItem(c.copyWith(name: name)),
-              onToggle: (c) => ctx.read<LookupsCubit>().updateCompanyItem(c.copyWith(isActive: !c.isActive)),
-            )),
-            const SizedBox(width: 16),
-            Expanded(child: _LookupSection<Account>(
-              title: 'الحسابات',
-              items: state.accounts,
-              getName: (a) => a.name,
-              isActive: (a) => a.isActive,
-              getId: (a) => a.id,
-              onAdd: (name) => ctx.read<LookupsCubit>().addAccountItem(name),
-              onEdit: (a, name) => ctx.read<LookupsCubit>().updateAccountItem(a.copyWith(name: name)),
-              onToggle: (a) => ctx.read<LookupsCubit>().updateAccountItem(a.copyWith(isActive: !a.isActive)),
-            )),
-            const SizedBox(width: 16),
-            Expanded(child: _CurrencySection(state: state)),
-            const SizedBox(width: 16),
-            Expanded(child: _LookupSection<Category>(
-              title: 'الفئات',
-              items: state.categories,
-              getName: (c) => c.name,
-              isActive: (c) => c.isActive,
-              getId: (c) => c.id,
-              onAdd: (name) => ctx.read<LookupsCubit>().addCategoryItem(name),
-              onEdit: (c, name) => ctx.read<LookupsCubit>().updateCategoryItem(c.copyWith(name: name)),
-              onToggle: (c) => ctx.read<LookupsCubit>().updateCategoryItem(c.copyWith(isActive: !c.isActive)),
-            )),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Date range presets
+            const _DatePresetSection(),
+            const SizedBox(height: 16),
+            // Font size
+            const _FontSizeSection(),
+            const SizedBox(height: 16),
+            // Theme toggle
+            BlocBuilder<ThemeCubit, ThemeMode>(
+              builder: (ctx2, mode) {
+                final dark = mode == ThemeMode.dark;
+                return Card(
+                  child: ListTile(
+                    leading: Icon(dark ? Icons.dark_mode : Icons.light_mode,
+                        color: AppColors.primary),
+                    title: const Text('مظهر التطبيق'),
+                    subtitle: Text(dark ? 'الوضع الداكن' : 'الوضع الفاتح'),
+                    trailing: Switch(
+                      value: dark,
+                      activeThumbColor: AppColors.primary,
+                      onChanged: (_) => ctx2.read<ThemeCubit>().toggle(),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: _LookupSection<Company>(
+                title: 'الشركات',
+                items: state.companies,
+                getName: (c) => c.name,
+                isActive: (c) => c.isActive,
+                getId: (c) => c.id,
+                onAdd: (name) => ctx.read<LookupsCubit>().addCompanyItem(name),
+                onEdit: (c, name) => ctx.read<LookupsCubit>().updateCompanyItem(c.copyWith(name: name)),
+                onToggle: (c) => ctx.read<LookupsCubit>().updateCompanyItem(c.copyWith(isActive: !c.isActive)),
+              )),
+              const SizedBox(width: 16),
+              Expanded(child: _LookupSection<Account>(
+                title: 'الحسابات',
+                items: state.accounts,
+                getName: (a) => a.name,
+                isActive: (a) => a.isActive,
+                getId: (a) => a.id,
+                onAdd: (name) => ctx.read<LookupsCubit>().addAccountItem(name),
+                onEdit: (a, name) => ctx.read<LookupsCubit>().updateAccountItem(a.copyWith(name: name)),
+                onToggle: (a) => ctx.read<LookupsCubit>().updateAccountItem(a.copyWith(isActive: !a.isActive)),
+              )),
+              const SizedBox(width: 16),
+              Expanded(child: _CurrencySection(state: state)),
+              const SizedBox(width: 16),
+              Expanded(child: _LookupSection<Category>(
+                title: 'الفئات',
+                items: state.categories,
+                getName: (c) => c.name,
+                isActive: (c) => c.isActive,
+                getId: (c) => c.id,
+                onAdd: (name) => ctx.read<LookupsCubit>().addCategoryItem(name),
+                onEdit: (c, name) => ctx.read<LookupsCubit>().updateCategoryItem(c.copyWith(name: name)),
+                onToggle: (c) => ctx.read<LookupsCubit>().updateCategoryItem(c.copyWith(isActive: !c.isActive)),
+              )),
+            ]),
           ]),
         );
       },
@@ -302,6 +640,209 @@ class _CurrencySection extends StatelessWidget {
   }
 }
 
+// ─── Partners Tab ─────────────────────────────────────────────────────────────
+
+class _PartnersTab extends StatefulWidget {
+  const _PartnersTab();
+  @override
+  State<_PartnersTab> createState() => _PartnersTabState();
+}
+
+class _PartnersTabState extends State<_PartnersTab> {
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _percentCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  PartnerEntity? _editing;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _percentCtrl.dispose();
+    super.dispose();
+  }
+
+  void _startEdit(PartnerEntity p) {
+    setState(() {
+      _editing = p;
+      _nameCtrl.text = p.name;
+      _phoneCtrl.text = p.phone;
+      _percentCtrl.text = p.sharePercentage > 0 ? p.sharePercentage.toStringAsFixed(2) : '';
+    });
+  }
+
+  void _clearEdit() {
+    setState(() {
+      _editing = null;
+      _nameCtrl.clear();
+      _phoneCtrl.clear();
+      _percentCtrl.clear();
+    });
+  }
+
+  void _save(BuildContext ctx) {
+    if (!_formKey.currentState!.validate()) return;
+    ctx.read<LoansCubit>().savePartner(PartnerEntity(
+      id: _editing?.id ?? 0,
+      name: _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
+      sharePercentage: double.tryParse(_percentCtrl.text) ?? 0,
+    ));
+    _clearEdit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<LoansCubit, LoansState>(
+      builder: (ctx, state) {
+        final partners = state is LoansLoaded ? state.partners : <PartnerEntity>[];
+        final totalPercent = partners.fold(0.0, (s, p) => s + p.sharePercentage);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Percentage summary
+            if (partners.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: totalPercent == 100
+                      ? AppColors.incomeGreen.withValues(alpha: 0.1)
+                      : AppColors.pendingOrange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: totalPercent == 100 ? AppColors.incomeGreen : AppColors.pendingOrange,
+                  ),
+                ),
+                child: Row(children: [
+                  Icon(
+                    totalPercent == 100 ? Icons.check_circle : Icons.warning_amber,
+                    color: totalPercent == 100 ? AppColors.incomeGreen : AppColors.pendingOrange,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'مجموع النسب: ${totalPercent.toStringAsFixed(1)}%'
+                    '${totalPercent == 100 ? '  ✓' : '  (يجب أن يكون 100%)'}',
+                    style: TextStyle(
+                      color: totalPercent == 100 ? AppColors.incomeGreen : AppColors.pendingOrange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ]),
+              ),
+
+            // Add/edit form
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      _editing == null ? 'إضافة شريك جديد' : 'تعديل: ${_editing!.name}',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold,
+                          color: AppColors.primary),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: TextFormField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(labelText: 'اسم الشريك', isDense: true),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
+                      )),
+                      const SizedBox(width: 12),
+                      Expanded(child: TextFormField(
+                        controller: _phoneCtrl,
+                        decoration: const InputDecoration(labelText: 'الهاتف', isDense: true),
+                      )),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 110,
+                        child: TextFormField(
+                          controller: _percentCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'النسبة %', isDense: true, suffixText: '%'),
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          validator: (v) {
+                            if (v == null || v.isEmpty) return null;
+                            final n = double.tryParse(v);
+                            if (n == null || n < 0 || n > 100) return '0–100';
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: () => _save(ctx),
+                        child: Text(_editing == null ? 'إضافة' : 'تحديث'),
+                      ),
+                      if (_editing != null) ...[
+                        const SizedBox(width: 8),
+                        TextButton(onPressed: _clearEdit, child: const Text('إلغاء')),
+                      ],
+                    ]),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Partners list
+            if (partners.isEmpty)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Text('لا يوجد شركاء مسجلون', style: TextStyle(color: Colors.grey)),
+                ),
+              )
+            else
+              Card(
+                child: Column(children: [
+                  ...partners.map((p) => ListTile(
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                      child: Text(p.name.isNotEmpty ? p.name[0] : '?',
+                          style: const TextStyle(fontSize: 12, color: AppColors.primary)),
+                    ),
+                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text([
+                      if (p.phone.isNotEmpty) p.phone,
+                      if (p.sharePercentage > 0) '${p.sharePercentage.toStringAsFixed(1)}%',
+                    ].join('  •  '),
+                        style: TextStyle(color: context.colors.textSecondary, fontSize: 12)),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 18),
+                        color: AppColors.primary,
+                        tooltip: 'تعديل',
+                        onPressed: () => _startEdit(p),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, size: 18),
+                        color: AppColors.expenseRed,
+                        tooltip: 'حذف',
+                        onPressed: () async {
+                          if (await showConfirmDialog(context)) {
+                            if (ctx.mounted) ctx.read<LoansCubit>().removePartner(p.id);
+                          }
+                        },
+                      ),
+                    ]),
+                  )),
+                ]),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
 // ─── Import Tab ───────────────────────────────────────────────────────────────
 
 class _ImportTab extends StatefulWidget {
@@ -432,6 +973,156 @@ class _ImportTabState extends State<_ImportTab> {
   }
 }
 
+// ─── Reset Tab ────────────────────────────────────────────────────────────────
+
+const _kResetPassword = 'Asmer123@@';
+
+class _ResetTab extends StatefulWidget {
+  const _ResetTab();
+  @override
+  State<_ResetTab> createState() => _ResetTabState();
+}
+
+class _ResetTabState extends State<_ResetTab> {
+  bool _loading = false;
+  String? _message;
+  bool _success = false;
+
+  Future<void> _promptAndReset() async {
+    final passCtrl = TextEditingController();
+    bool obscure = true;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Row(children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('تصفير البيانات', style: TextStyle(color: Colors.red)),
+          ]),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+              'سيتم حذف جميع البيانات بشكل نهائي.\nأدخل كلمة السر للمتابعة:',
+              style: TextStyle(height: 1.6),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passCtrl,
+              obscureText: obscure,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'كلمة السر',
+                suffixIcon: IconButton(
+                  icon: Icon(obscure ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setS(() => obscure = !obscure),
+                ),
+              ),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تصفير'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    if (passCtrl.text != _kResetPassword) {
+      setState(() { _message = 'كلمة السر غير صحيحة.'; _success = false; });
+      return;
+    }
+
+    setState(() { _loading = true; _message = null; });
+    try {
+      sl<ObjectBoxStore>().clearAllData();
+      final prefs = sl<SharedPreferences>();
+      await prefs.remove(AppConstants.seedingDoneKey);
+      await prefs.remove('excel_import_done_v1');
+      await prefs.remove(AppConstants.lastBackupKey);
+      final lookupsDs = sl<LookupsLocalDatasource>();
+      await lookupsDs.seedInitialData();
+      lookupsDs.cleanupDuplicates();
+      setState(() { _success = true; _message = 'تم تصفير البيانات بنجاح. يُنصح بإعادة تشغيل التطبيق.'; });
+    } catch (e) {
+      setState(() { _success = false; _message = 'حدث خطأ: $e'; });
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Icon(Icons.delete_forever, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              const Text('تصفير البيانات',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.red)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                ),
+                child: const Text(
+                  '⚠️  تحذير: سيؤدي هذا الإجراء إلى حذف جميع المعاملات والتحويلات والبطاقات والسلف وبيانات توزيع الأرباح بشكل نهائي لا يمكن التراجع عنه.',
+                  style: TextStyle(color: Colors.red, height: 1.6),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              if (_message != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (_success ? AppColors.incomeGreen : AppColors.error).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: (_success ? AppColors.incomeGreen : AppColors.error).withValues(alpha: 0.4)),
+                  ),
+                  child: Text(_message!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _success ? AppColors.incomeGreen : AppColors.error,
+                      fontWeight: FontWeight.bold,
+                    )),
+                ),
+              ],
+              const SizedBox(height: 24),
+              if (_loading)
+                const Center(child: CircularProgressIndicator())
+              else
+                ElevatedButton.icon(
+                  onPressed: _promptAndReset,
+                  icon: const Icon(Icons.delete_forever),
+                  label: const Text('تصفير جميع البيانات'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Backup Tab ───────────────────────────────────────────────────────────────
 
 class _BackupTab extends StatelessWidget {
@@ -455,52 +1146,62 @@ class _BackupTab extends StatelessWidget {
         final lastDate = state is BackupIdle ? state.lastBackupDate
             : state is BackupSuccess ? state.lastBackupDate : null;
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.backup, size: 64, color: AppColors.primary),
-                  const SizedBox(height: 16),
-                  const Text('النسخ الاحتياطي والاستعادة',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  if (lastDate != null)
-                    Text('آخر نسخة احتياطية: ${lastDate.substring(0, 10)}',
-                      style: TextStyle(color: context.colors.textSecondary)),
-                  const SizedBox(height: 32),
-                  if (isLoading) const CircularProgressIndicator()
-                  else ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => ctx.read<BackupCubit>().backup(),
-                        icon: const Icon(Icons.save),
-                        label: const Text('إنشاء نسخة احتياطية'),
-                        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final result = await FilePicker.platform.pickFiles(
-                            type: FileType.custom, allowedExtensions: ['zip']);
-                          if (result != null && result.files.single.path != null) {
-                            if (ctx.mounted) ctx.read<BackupCubit>().restore(result.files.single.path!);
-                          }
-                        },
-                        icon: const Icon(Icons.restore),
-                        label: const Text('استعادة من نسخة احتياطية'),
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                      ),
-                    ),
-                  ],
-                ]),
-              ),
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(children: [
+                // ── Backup & Restore card ────────────────────────────────
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.backup, size: 56, color: AppColors.primary),
+                      const SizedBox(height: 12),
+                      const Text('النسخ الاحتياطي والاستعادة',
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      if (lastDate != null)
+                        Text('آخر نسخة احتياطية: ${lastDate.substring(0, 10)}',
+                            style: TextStyle(color: context.colors.textSecondary)),
+                      const SizedBox(height: 24),
+                      if (isLoading)
+                        const CircularProgressIndicator()
+                      else ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () => ctx.read<BackupCubit>().backup(),
+                            icon: const Icon(Icons.save),
+                            label: const Text('إنشاء نسخة احتياطية'),
+                            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final result = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom, allowedExtensions: ['zip']);
+                              if (result != null && result.files.single.path != null) {
+                                if (ctx.mounted) ctx.read<BackupCubit>().restore(result.files.single.path!);
+                              }
+                            },
+                            icon: const Icon(Icons.restore),
+                            label: const Text('استعادة من نسخة احتياطية'),
+                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                          ),
+                        ),
+                      ],
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                // ── Reset card ───────────────────────────────────────────
+                const _ResetTab(),
+              ]),
             ),
           ),
         );

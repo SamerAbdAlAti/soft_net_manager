@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/state/date_range_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/utils/date_format_utils.dart';
 import '../../../../core/utils/number_format_utils.dart';
-import '../../../../shared/widgets/period_filter_widget.dart';
+import '../../../../shared/widgets/responsive_summary_row.dart';
 import '../../../../shared/widgets/summary_card_widget.dart';
 import '../../domain/usecases/dashboard_usecases.dart';
 import '../cubit/dashboard_cubit.dart';
@@ -23,8 +23,9 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
-    _from = DateFormatUtils.startOfCurrentMonth;
-    _to = DateFormatUtils.today;
+    final range = context.read<DateRangeCubit>().state;
+    _from = range.from;
+    _to = range.to;
     _load();
   }
 
@@ -32,32 +33,21 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('لوحة التحكم')),
-      body: BlocBuilder<DashboardCubit, DashboardState>(
-        builder: (context, state) {
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: PeriodFilterWidget(
-                  from: _from,
-                  to: _to,
-                  onFromChanged: (d) { setState(() => _from = d); _load(); },
-                  onToChanged: (d) { setState(() => _to = d); _load(); },
-                ),
-              ),
-              Expanded(
-                child: switch (state) {
-                  DashboardLoading() => const Center(child: CircularProgressIndicator()),
-                  DashboardError(:final message) => Center(child: Text('خطأ: $message')),
-                  DashboardLoaded(:final data) => _buildContent(data),
-                  _ => const SizedBox(),
-                },
-              ),
-            ],
-          );
-        },
+    return BlocListener<DateRangeCubit, DateRangeState>(
+      listenWhen: (prev, curr) => curr.from != _from || curr.to != _to,
+      listener: (_, state) { setState(() { _from = state.from; _to = state.to; }); _load(); },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('لوحة التحكم')),
+        body: BlocBuilder<DashboardCubit, DashboardState>(
+          builder: (context, state) {
+            return switch (state) {
+              DashboardLoading() => const Center(child: CircularProgressIndicator()),
+              DashboardError(:final message) => Center(child: Text('خطأ: $message')),
+              DashboardLoaded(:final data) => _buildContent(data),
+              _ => const SizedBox(),
+            };
+          },
+        ),
       ),
     );
   }
@@ -72,49 +62,28 @@ class _DashboardPageState extends State<DashboardPage> {
           // Summary row
           _sectionTitle('ملخص الفترة'),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: SummaryCard(
-                title: 'إجمالي الدخل', value: fmt(data.income),
-                icon: Icons.trending_up, color: AppColors.incomeGreen,
-              )),
-              const SizedBox(width: 12),
-              Expanded(child: SummaryCard(
-                title: 'إجمالي المصروفات', value: fmt(data.totalExpenses),
-                icon: Icons.trending_down, color: AppColors.expenseRed,
-              )),
-              const SizedBox(width: 12),
-              Expanded(child: SummaryCard(
-                title: 'صافي الفترة', value: fmt(data.netPeriod),
+          ResponsiveSummaryRow(cards: [
+            SummaryCard(title: 'إجمالي الدخل', value: fmt(data.income),
+                icon: Icons.trending_up, color: AppColors.incomeGreen),
+            SummaryCard(title: 'إجمالي المصروفات', value: fmt(data.totalExpenses),
+                icon: Icons.trending_down, color: AppColors.expenseRed),
+            SummaryCard(title: 'صافي الفترة', value: fmt(data.netPeriod),
                 icon: Icons.account_balance_wallet,
-                color: data.netPeriod >= 0 ? AppColors.incomeGreen : AppColors.expenseRed,
-              )),
-              const SizedBox(width: 12),
-              Expanded(child: SummaryCard(
-                title: 'عدد المعاملات', value: '${data.transactionCount}',
-                icon: Icons.receipt_long, color: AppColors.primary,
-              )),
-            ],
-          ),
+                color: data.netPeriod >= 0 ? AppColors.incomeGreen : AppColors.expenseRed),
+            SummaryCard(title: 'عدد المعاملات', value: '${data.transactionCount}',
+                icon: Icons.receipt_long, color: AppColors.primary),
+          ]),
           const SizedBox(height: 16),
           // Expense breakdown
           _sectionTitle('تفاصيل المصروفات'),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: SummaryCard(
-              title: 'مصروفات المعاملات', value: fmt(data.txExpenses),
-              icon: Icons.receipt, color: AppColors.expenseRed,
-            )),
-            const SizedBox(width: 12),
-            Expanded(child: SummaryCard(
-              title: 'التحويلات المؤكدة', value: fmt(data.confirmedTransfers),
-              icon: Icons.send, color: AppColors.pendingOrange,
-            )),
-            const SizedBox(width: 12),
-            Expanded(child: SummaryCard(
-              title: 'بطاقات زياد مرتجى', value: fmt(data.ziadTotal),
-              icon: Icons.credit_card, color: Colors.purple,
-            )),
+          ResponsiveSummaryRow(cards: [
+            SummaryCard(title: 'مصروفات المعاملات', value: fmt(data.txExpenses),
+                icon: Icons.receipt, color: AppColors.expenseRed),
+            SummaryCard(title: 'التحويلات المؤكدة', value: fmt(data.confirmedTransfers),
+                icon: Icons.send, color: AppColors.pendingOrange),
+            SummaryCard(title: 'فواتير البطاقات', value: fmt(data.ziadTotal),
+                icon: Icons.credit_card, color: Colors.purple),
           ]),
           const SizedBox(height: 16),
           // Total balance

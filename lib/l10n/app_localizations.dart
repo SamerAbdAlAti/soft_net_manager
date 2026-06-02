@@ -121,7 +121,7 @@ abstract class AppLocalizations {
   /// No description provided for @ziadCards.
   ///
   /// In ar, this message translates to:
-  /// **'بطاقات زياد مرتجى'**
+  /// **'فواتير البطاقات'**
   String get ziadCards;
 
   /// No description provided for @linkedOutflows.
@@ -487,7 +487,7 @@ abstract class AppLocalizations {
   /// No description provided for @ziadCardsSummary.
   ///
   /// In ar, this message translates to:
-  /// **'إجمالي بطاقات زياد مرتجى'**
+  /// **'إجمالي فواتير البطاقات'**
   String get ziadCardsSummary;
 
   /// No description provided for @totalOutflows.

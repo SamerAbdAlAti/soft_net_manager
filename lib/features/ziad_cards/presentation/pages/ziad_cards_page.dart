@@ -64,7 +64,7 @@ class _ZiadCardsPageState extends State<ZiadCardsPage> {
       child: Builder(builder: (ctx) {
         final lookups = ctx.watch<LookupsCubit>().state;
         return Scaffold(
-          appBar: AppBar(title: const Text('بطاقات زياد مرتجى')),
+          appBar: AppBar(title: const Text('فواتير البطاقات')),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _showDialog(ctx, null, lookups),
             icon: const Icon(Icons.add), label: const Text('إضافة بطاقة'),

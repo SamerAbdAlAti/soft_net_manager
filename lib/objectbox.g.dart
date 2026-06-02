@@ -14,10 +14,14 @@ import 'package:objectbox/internal.dart'
 import 'package:objectbox/objectbox.dart' as obx;
 import 'package:objectbox_flutter_libs/objectbox_flutter_libs.dart';
 
+import 'features/loans/data/models/loan_entry_ob.dart';
+import 'features/loans/data/models/partner_ob.dart';
 import 'features/lookups/data/models/account_ob.dart';
 import 'features/lookups/data/models/category_ob.dart';
 import 'features/lookups/data/models/company_ob.dart';
 import 'features/lookups/data/models/currency_ob.dart';
+import 'features/profit_distribution/data/models/distribution_ob.dart';
+import 'features/profit_distribution/data/models/partner_payment_ob.dart';
 import 'features/transactions/data/models/transaction_ob.dart';
 import 'features/transfers/data/models/transfer_ob.dart';
 import 'features/ziad_cards/data/models/ziad_card_ob.dart';
@@ -371,6 +375,262 @@ final _entities = <obx_int.ModelEntity>[
     relations: <obx_int.ModelRelation>[],
     backlinks: <obx_int.ModelBacklink>[],
   ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(8, 8697031149118196421),
+    name: 'LoanEntryOb',
+    lastPropertyId: const obx_int.IdUid(10, 6726733020261819918),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 2073703209977041123),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 174264511724469565),
+        name: 'partnerId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 3018711974196112455),
+        name: 'companyId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 5546571903041238390),
+        name: 'currencyId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 1860977704304488736),
+        name: 'amount',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 8993815364639991716),
+        name: 'date',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 2829427353844766464),
+        name: 'entryType',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 7392922747224909596),
+        name: 'description',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 3039018393128749235),
+        name: 'note',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 6726733020261819918),
+        name: 'isDeleted',
+        type: 1,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(9, 8445072063913896045),
+    name: 'PartnerOb',
+    lastPropertyId: const obx_int.IdUid(6, 6354762089896302730),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 8772476617405716254),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 3351869413655560854),
+        name: 'name',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 8746090389211451180),
+        name: 'phone',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 6092596877206298465),
+        name: 'isActive',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 4214547514802731056),
+        name: 'isDeleted',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 6354762089896302730),
+        name: 'sharePercentage',
+        type: 8,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(10, 6968548086435581122),
+    name: 'DistributionOb',
+    lastPropertyId: const obx_int.IdUid(7, 4804330339272388068),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 3863429975788326902),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 6102789683479400279),
+        name: 'fromDate',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 6242583440644295104),
+        name: 'toDate',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 1200888574115096783),
+        name: 'totalNetProfit',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 5611147149856202486),
+        name: 'note',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 3866907533167203928),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 4804330339272388068),
+        name: 'isDeleted',
+        type: 1,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(11, 2363035704660764726),
+    name: 'PartnerPaymentOb',
+    lastPropertyId: const obx_int.IdUid(13, 8079641021107771232),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 1136780326880665896),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 7085478049741946147),
+        name: 'distributionId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 2506596416822496343),
+        name: 'partnerId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 5288116004326259077),
+        name: 'sharePercentage',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 1377102910024727583),
+        name: 'calculatedAmount',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 4974507426288563656),
+        name: 'cashPaid',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 3106434537586508117),
+        name: 'loanRepayment',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 5023736996001828654),
+        name: 'isPaid',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 6164474724857041420),
+        name: 'paidDate',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 8003409860085063110),
+        name: 'note',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 4936132386717486331),
+        name: 'isDeleted',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(12, 4984870957368224511),
+        name: 'accountId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(13, 8079641021107771232),
+        name: 'currencyId',
+        type: 6,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
 ];
 
 /// Shortcut for [obx.Store.new] that passes [getObjectBoxModel] and for Flutter
@@ -416,7 +676,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
     // Typically, this is done with `dart run build_runner build`.
     generatorVersion: obx_int.GeneratorVersion.v2025_12_16,
     entities: _entities,
-    lastEntityId: const obx_int.IdUid(7, 6110995466413387965),
+    lastEntityId: const obx_int.IdUid(11, 2363035704660764726),
     lastIndexId: const obx_int.IdUid(0, 0),
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
@@ -911,6 +1171,358 @@ obx_int.ModelDefinition getObjectBoxModel() {
         return object;
       },
     ),
+    LoanEntryOb: obx_int.EntityDefinition<LoanEntryOb>(
+      model: _entities[7],
+      toOneRelations: (LoanEntryOb object) => [],
+      toManyRelations: (LoanEntryOb object) => {},
+      getId: (LoanEntryOb object) => object.id,
+      setId: (LoanEntryOb object, int id) {
+        object.id = id;
+      },
+      objectToFB: (LoanEntryOb object, fb.Builder fbb) {
+        final entryTypeOffset = fbb.writeString(object.entryType);
+        final descriptionOffset = fbb.writeString(object.description);
+        final noteOffset = fbb.writeString(object.note);
+        fbb.startTable(11);
+        fbb.addInt64(0, object.id);
+        fbb.addInt64(1, object.partnerId);
+        fbb.addInt64(2, object.companyId);
+        fbb.addInt64(3, object.currencyId);
+        fbb.addFloat64(4, object.amount);
+        fbb.addInt64(5, object.date.millisecondsSinceEpoch);
+        fbb.addOffset(6, entryTypeOffset);
+        fbb.addOffset(7, descriptionOffset);
+        fbb.addOffset(8, noteOffset);
+        fbb.addBool(9, object.isDeleted);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final partnerIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          6,
+          0,
+        );
+        final companyIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final currencyIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        final amountParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          12,
+          0,
+        );
+        final dateParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 14, 0),
+        );
+        final entryTypeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 16, '');
+        final descriptionParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 18, '');
+        final noteParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 20, '');
+        final isDeletedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          22,
+          false,
+        );
+        final object = LoanEntryOb(
+          id: idParam,
+          partnerId: partnerIdParam,
+          companyId: companyIdParam,
+          currencyId: currencyIdParam,
+          amount: amountParam,
+          date: dateParam,
+          entryType: entryTypeParam,
+          description: descriptionParam,
+          note: noteParam,
+          isDeleted: isDeletedParam,
+        );
+
+        return object;
+      },
+    ),
+    PartnerOb: obx_int.EntityDefinition<PartnerOb>(
+      model: _entities[8],
+      toOneRelations: (PartnerOb object) => [],
+      toManyRelations: (PartnerOb object) => {},
+      getId: (PartnerOb object) => object.id,
+      setId: (PartnerOb object, int id) {
+        object.id = id;
+      },
+      objectToFB: (PartnerOb object, fb.Builder fbb) {
+        final nameOffset = fbb.writeString(object.name);
+        final phoneOffset = fbb.writeString(object.phone);
+        fbb.startTable(7);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, nameOffset);
+        fbb.addOffset(2, phoneOffset);
+        fbb.addBool(3, object.isActive);
+        fbb.addBool(4, object.isDeleted);
+        fbb.addFloat64(5, object.sharePercentage);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final nameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final phoneParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 8, '');
+        final sharePercentageParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          14,
+          0,
+        );
+        final isActiveParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          false,
+        );
+        final isDeletedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          12,
+          false,
+        );
+        final object = PartnerOb(
+          id: idParam,
+          name: nameParam,
+          phone: phoneParam,
+          sharePercentage: sharePercentageParam,
+          isActive: isActiveParam,
+          isDeleted: isDeletedParam,
+        );
+
+        return object;
+      },
+    ),
+    DistributionOb: obx_int.EntityDefinition<DistributionOb>(
+      model: _entities[9],
+      toOneRelations: (DistributionOb object) => [],
+      toManyRelations: (DistributionOb object) => {},
+      getId: (DistributionOb object) => object.id,
+      setId: (DistributionOb object, int id) {
+        object.id = id;
+      },
+      objectToFB: (DistributionOb object, fb.Builder fbb) {
+        final noteOffset = fbb.writeString(object.note);
+        fbb.startTable(8);
+        fbb.addInt64(0, object.id);
+        fbb.addInt64(1, object.fromDate.millisecondsSinceEpoch);
+        fbb.addInt64(2, object.toDate.millisecondsSinceEpoch);
+        fbb.addFloat64(3, object.totalNetProfit);
+        fbb.addOffset(4, noteOffset);
+        fbb.addInt64(5, object.createdAt.millisecondsSinceEpoch);
+        fbb.addBool(6, object.isDeleted);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final fromDateParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 6, 0),
+        );
+        final toDateParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 8, 0),
+        );
+        final totalNetProfitParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        final noteParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 14, 0),
+        );
+        final isDeletedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          16,
+          false,
+        );
+        final object = DistributionOb(
+          id: idParam,
+          fromDate: fromDateParam,
+          toDate: toDateParam,
+          totalNetProfit: totalNetProfitParam,
+          note: noteParam,
+          createdAt: createdAtParam,
+          isDeleted: isDeletedParam,
+        );
+
+        return object;
+      },
+    ),
+    PartnerPaymentOb: obx_int.EntityDefinition<PartnerPaymentOb>(
+      model: _entities[10],
+      toOneRelations: (PartnerPaymentOb object) => [],
+      toManyRelations: (PartnerPaymentOb object) => {},
+      getId: (PartnerPaymentOb object) => object.id,
+      setId: (PartnerPaymentOb object, int id) {
+        object.id = id;
+      },
+      objectToFB: (PartnerPaymentOb object, fb.Builder fbb) {
+        final noteOffset = fbb.writeString(object.note);
+        fbb.startTable(14);
+        fbb.addInt64(0, object.id);
+        fbb.addInt64(1, object.distributionId);
+        fbb.addInt64(2, object.partnerId);
+        fbb.addFloat64(3, object.sharePercentage);
+        fbb.addFloat64(4, object.calculatedAmount);
+        fbb.addFloat64(5, object.cashPaid);
+        fbb.addFloat64(6, object.loanRepayment);
+        fbb.addBool(7, object.isPaid);
+        fbb.addInt64(8, object.paidDate?.millisecondsSinceEpoch);
+        fbb.addOffset(9, noteOffset);
+        fbb.addBool(10, object.isDeleted);
+        fbb.addInt64(11, object.accountId);
+        fbb.addInt64(12, object.currencyId);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final paidDateValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          20,
+        );
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final distributionIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          6,
+          0,
+        );
+        final partnerIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final sharePercentageParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        final calculatedAmountParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          12,
+          0,
+        );
+        final cashPaidParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          14,
+          0,
+        );
+        final loanRepaymentParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          16,
+          0,
+        );
+        final accountIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          26,
+          0,
+        );
+        final currencyIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          28,
+          0,
+        );
+        final isPaidParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          18,
+          false,
+        );
+        final paidDateParam = paidDateValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(paidDateValue);
+        final noteParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 22, '');
+        final isDeletedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          24,
+          false,
+        );
+        final object = PartnerPaymentOb(
+          id: idParam,
+          distributionId: distributionIdParam,
+          partnerId: partnerIdParam,
+          sharePercentage: sharePercentageParam,
+          calculatedAmount: calculatedAmountParam,
+          cashPaid: cashPaidParam,
+          loanRepayment: loanRepaymentParam,
+          accountId: accountIdParam,
+          currencyId: currencyIdParam,
+          isPaid: isPaidParam,
+          paidDate: paidDateParam,
+          note: noteParam,
+          isDeleted: isDeletedParam,
+        );
+
+        return object;
+      },
+    ),
   };
 
   return obx_int.ModelDefinition(model, bindings);
@@ -1164,5 +1776,197 @@ class ZiadCardOb_ {
   /// See [ZiadCardOb.isDeleted].
   static final isDeleted = obx.QueryBooleanProperty<ZiadCardOb>(
     _entities[6].properties[9],
+  );
+}
+
+/// [LoanEntryOb] entity fields to define ObjectBox queries.
+class LoanEntryOb_ {
+  /// See [LoanEntryOb.id].
+  static final id = obx.QueryIntegerProperty<LoanEntryOb>(
+    _entities[7].properties[0],
+  );
+
+  /// See [LoanEntryOb.partnerId].
+  static final partnerId = obx.QueryIntegerProperty<LoanEntryOb>(
+    _entities[7].properties[1],
+  );
+
+  /// See [LoanEntryOb.companyId].
+  static final companyId = obx.QueryIntegerProperty<LoanEntryOb>(
+    _entities[7].properties[2],
+  );
+
+  /// See [LoanEntryOb.currencyId].
+  static final currencyId = obx.QueryIntegerProperty<LoanEntryOb>(
+    _entities[7].properties[3],
+  );
+
+  /// See [LoanEntryOb.amount].
+  static final amount = obx.QueryDoubleProperty<LoanEntryOb>(
+    _entities[7].properties[4],
+  );
+
+  /// See [LoanEntryOb.date].
+  static final date = obx.QueryDateProperty<LoanEntryOb>(
+    _entities[7].properties[5],
+  );
+
+  /// See [LoanEntryOb.entryType].
+  static final entryType = obx.QueryStringProperty<LoanEntryOb>(
+    _entities[7].properties[6],
+  );
+
+  /// See [LoanEntryOb.description].
+  static final description = obx.QueryStringProperty<LoanEntryOb>(
+    _entities[7].properties[7],
+  );
+
+  /// See [LoanEntryOb.note].
+  static final note = obx.QueryStringProperty<LoanEntryOb>(
+    _entities[7].properties[8],
+  );
+
+  /// See [LoanEntryOb.isDeleted].
+  static final isDeleted = obx.QueryBooleanProperty<LoanEntryOb>(
+    _entities[7].properties[9],
+  );
+}
+
+/// [PartnerOb] entity fields to define ObjectBox queries.
+class PartnerOb_ {
+  /// See [PartnerOb.id].
+  static final id = obx.QueryIntegerProperty<PartnerOb>(
+    _entities[8].properties[0],
+  );
+
+  /// See [PartnerOb.name].
+  static final name = obx.QueryStringProperty<PartnerOb>(
+    _entities[8].properties[1],
+  );
+
+  /// See [PartnerOb.phone].
+  static final phone = obx.QueryStringProperty<PartnerOb>(
+    _entities[8].properties[2],
+  );
+
+  /// See [PartnerOb.isActive].
+  static final isActive = obx.QueryBooleanProperty<PartnerOb>(
+    _entities[8].properties[3],
+  );
+
+  /// See [PartnerOb.isDeleted].
+  static final isDeleted = obx.QueryBooleanProperty<PartnerOb>(
+    _entities[8].properties[4],
+  );
+
+  /// See [PartnerOb.sharePercentage].
+  static final sharePercentage = obx.QueryDoubleProperty<PartnerOb>(
+    _entities[8].properties[5],
+  );
+}
+
+/// [DistributionOb] entity fields to define ObjectBox queries.
+class DistributionOb_ {
+  /// See [DistributionOb.id].
+  static final id = obx.QueryIntegerProperty<DistributionOb>(
+    _entities[9].properties[0],
+  );
+
+  /// See [DistributionOb.fromDate].
+  static final fromDate = obx.QueryDateProperty<DistributionOb>(
+    _entities[9].properties[1],
+  );
+
+  /// See [DistributionOb.toDate].
+  static final toDate = obx.QueryDateProperty<DistributionOb>(
+    _entities[9].properties[2],
+  );
+
+  /// See [DistributionOb.totalNetProfit].
+  static final totalNetProfit = obx.QueryDoubleProperty<DistributionOb>(
+    _entities[9].properties[3],
+  );
+
+  /// See [DistributionOb.note].
+  static final note = obx.QueryStringProperty<DistributionOb>(
+    _entities[9].properties[4],
+  );
+
+  /// See [DistributionOb.createdAt].
+  static final createdAt = obx.QueryDateProperty<DistributionOb>(
+    _entities[9].properties[5],
+  );
+
+  /// See [DistributionOb.isDeleted].
+  static final isDeleted = obx.QueryBooleanProperty<DistributionOb>(
+    _entities[9].properties[6],
+  );
+}
+
+/// [PartnerPaymentOb] entity fields to define ObjectBox queries.
+class PartnerPaymentOb_ {
+  /// See [PartnerPaymentOb.id].
+  static final id = obx.QueryIntegerProperty<PartnerPaymentOb>(
+    _entities[10].properties[0],
+  );
+
+  /// See [PartnerPaymentOb.distributionId].
+  static final distributionId = obx.QueryIntegerProperty<PartnerPaymentOb>(
+    _entities[10].properties[1],
+  );
+
+  /// See [PartnerPaymentOb.partnerId].
+  static final partnerId = obx.QueryIntegerProperty<PartnerPaymentOb>(
+    _entities[10].properties[2],
+  );
+
+  /// See [PartnerPaymentOb.sharePercentage].
+  static final sharePercentage = obx.QueryDoubleProperty<PartnerPaymentOb>(
+    _entities[10].properties[3],
+  );
+
+  /// See [PartnerPaymentOb.calculatedAmount].
+  static final calculatedAmount = obx.QueryDoubleProperty<PartnerPaymentOb>(
+    _entities[10].properties[4],
+  );
+
+  /// See [PartnerPaymentOb.cashPaid].
+  static final cashPaid = obx.QueryDoubleProperty<PartnerPaymentOb>(
+    _entities[10].properties[5],
+  );
+
+  /// See [PartnerPaymentOb.loanRepayment].
+  static final loanRepayment = obx.QueryDoubleProperty<PartnerPaymentOb>(
+    _entities[10].properties[6],
+  );
+
+  /// See [PartnerPaymentOb.isPaid].
+  static final isPaid = obx.QueryBooleanProperty<PartnerPaymentOb>(
+    _entities[10].properties[7],
+  );
+
+  /// See [PartnerPaymentOb.paidDate].
+  static final paidDate = obx.QueryDateProperty<PartnerPaymentOb>(
+    _entities[10].properties[8],
+  );
+
+  /// See [PartnerPaymentOb.note].
+  static final note = obx.QueryStringProperty<PartnerPaymentOb>(
+    _entities[10].properties[9],
+  );
+
+  /// See [PartnerPaymentOb.isDeleted].
+  static final isDeleted = obx.QueryBooleanProperty<PartnerPaymentOb>(
+    _entities[10].properties[10],
+  );
+
+  /// See [PartnerPaymentOb.accountId].
+  static final accountId = obx.QueryIntegerProperty<PartnerPaymentOb>(
+    _entities[10].properties[11],
+  );
+
+  /// See [PartnerPaymentOb.currencyId].
+  static final currencyId = obx.QueryIntegerProperty<PartnerPaymentOb>(
+    _entities[10].properties[12],
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
@@ -19,9 +20,12 @@ class AppTheme {
     final inputFill = isDark ? AppColors.darkInputFill : Colors.white;
     final inputBorder = isDark ? AppColors.darkDivider : AppColors.divider;
 
+    final cairoFont = GoogleFonts.cairo().fontFamily;
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      fontFamily: cairoFont,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -38,12 +42,12 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(0),
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: GoogleFonts.cairo(
           color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.bold,
@@ -103,7 +107,7 @@ class AppTheme {
         foregroundColor: Colors.white,
       ),
       dividerTheme: DividerThemeData(color: divider, thickness: 1),
-      textTheme: TextTheme(
+      textTheme: GoogleFonts.cairoTextTheme(TextTheme(
         headlineLarge: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: textPrimary),
         headlineMedium: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary),
         headlineSmall: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
@@ -112,7 +116,7 @@ class AppTheme {
         bodyLarge: TextStyle(fontSize: 14, color: textPrimary),
         bodyMedium: TextStyle(fontSize: 13, color: textSecondary),
         labelLarge: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary),
-      ),
+      )),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.primary.withValues(alpha: 0.1),
         labelStyle: const TextStyle(color: AppColors.primary),
