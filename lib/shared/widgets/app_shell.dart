@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/di/injection_container.dart';
+import '../../core/state/data_changed_notifier.dart';
+import '../../core/state/date_range_cubit.dart';
 import '../../objectbox/objectbox_store.dart';
 import '../../core/theme/app_colors.dart';
 import '../../features/backup/presentation/cubit/backup_cubit.dart';
@@ -36,17 +40,43 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WindowListener {
   int _selectedIndex = 0;
 
+  // Aggregate-view cubits — held here so we can reload them on data change
+  late final DashboardCubit _dashboardCubit;
+  late final ReportsCubit _reportsCubit;
+  late final LinkedOutflowsCubit _linkedCubit;
+
+  StreamSubscription<void>? _dataSub;
+
   @override
   void initState() {
     super.initState();
     windowManager.addListener(this);
     windowManager.setPreventClose(true);
+
+    _dashboardCubit = sl<DashboardCubit>();
+    _reportsCubit   = sl<ReportsCubit>();
+    _linkedCubit    = sl<LinkedOutflowsCubit>();
+
+    // Subscribe once — reload aggregate views whenever any write cubit mutates data
+    _dataSub = sl<DataChangedNotifier>().stream.listen((_) => _refreshAggregates());
   }
 
   @override
   void dispose() {
+    _dataSub?.cancel();
+    _dashboardCubit.close();
+    _reportsCubit.close();
+    _linkedCubit.close();
     windowManager.removeListener(this);
     super.dispose();
+  }
+
+  /// Reload all aggregate-view cubits using the currently selected date range.
+  void _refreshAggregates() {
+    final range = sl<DateRangeCubit>().state;
+    _dashboardCubit.load(from: range.from, to: range.to);
+    _reportsCubit.load(from: range.from, to: range.to);
+    _linkedCubit.load(from: range.from, to: range.to);
   }
 
   @override
@@ -91,22 +121,23 @@ class _AppShellState extends State<AppShell> with WindowListener {
   static const _navWidth = 90.0;
 
   static const _navItems = [
-    (icon: Icons.dashboard, label: 'لوحة التحكم'),
+    (icon: Icons.dashboard,   label: 'لوحة التحكم'),
     (icon: Icons.receipt_long, label: 'المعاملات'),
-    (icon: Icons.swap_horiz, label: 'التحويلات'),
+    (icon: Icons.swap_horiz,  label: 'التحويلات'),
     (icon: Icons.credit_card, label: 'فواتير البطاقات'),
-    (icon: Icons.output, label: 'الصادرات'),
-    (icon: Icons.handshake, label: 'السلف والديون'),
-    (icon: Icons.pie_chart, label: 'توزيع الأرباح'),
-    (icon: Icons.bar_chart, label: 'التقارير'),
-    (icon: Icons.settings, label: 'الإعدادات'),
+    (icon: Icons.output,      label: 'الصادرات'),
+    (icon: Icons.handshake,   label: 'السلف والديون'),
+    (icon: Icons.pie_chart,   label: 'توزيع الأرباح'),
+    (icon: Icons.bar_chart,   label: 'التقارير'),
+    (icon: Icons.settings,    label: 'الإعدادات'),
   ];
 
   Widget _buildPage(int index) {
     switch (index) {
       case 0:
-        return BlocProvider(
-          create: (_) => sl<DashboardCubit>(),
+        // Use existing cubit instance (held in state)
+        return BlocProvider.value(
+          value: _dashboardCubit,
           child: const DashboardPage(),
         );
       case 1:
@@ -125,8 +156,9 @@ class _AppShellState extends State<AppShell> with WindowListener {
           child: const ZiadCardsPage(),
         );
       case 4:
-        return BlocProvider(
-          create: (_) => sl<LinkedOutflowsCubit>(),
+        // Use existing cubit instance (held in state)
+        return BlocProvider.value(
+          value: _linkedCubit,
           child: const LinkedOutflowsPage(),
         );
       case 5:
@@ -140,8 +172,9 @@ class _AppShellState extends State<AppShell> with WindowListener {
           child: const DistributionPage(),
         );
       case 7:
-        return BlocProvider(
-          create: (_) => sl<ReportsCubit>(),
+        // Use existing cubit instance (held in state)
+        return BlocProvider.value(
+          value: _reportsCubit,
           child: const ReportsPage(),
         );
       case 8:
@@ -163,9 +196,7 @@ class _AppShellState extends State<AppShell> with WindowListener {
     return Scaffold(
       body: Row(
         children: [
-          // Custom scrollable nav rail
           _buildNavRail(context),
-          // Page content
           Expanded(
             child: IndexedStack(
               index: _selectedIndex,
@@ -178,102 +209,98 @@ class _AppShellState extends State<AppShell> with WindowListener {
   }
 
   Widget _buildNavRail(BuildContext context) {
-    // Nav rail has fixed width — prevent font scaling from overflowing labels.
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
       child: Container(
-      width: _navWidth,
-      decoration: const BoxDecoration(
-        color: AppColors.navRailBg,
-        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
-      ),
-      child: Column(
-        children: [
-          // ── Fixed header ────────────────────────────────────────────────────
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                children: [
-                  SvgPicture.asset(
-                    'assets/icons/app_icon.svg',
-                    width: 56,
-                    height: 56,
-                  ),
-                ],
+        width: _navWidth,
+        decoration: const BoxDecoration(
+          color: AppColors.navRailBg,
+          boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
+        ),
+        child: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  children: [
+                    SvgPicture.asset(
+                      'assets/icons/app_icon.svg',
+                      width: 56,
+                      height: 56,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const Divider(color: Colors.white24, height: 1, thickness: 1),
-
-          // ── Scrollable nav items ─────────────────────────────────────────────
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: _navItems.asMap().entries.map((entry) {
-                  final i = entry.key;
-                  final item = entry.value;
-                  final selected = _selectedIndex == i;
-                  return Tooltip(
-                    message: item.label,
-                    preferBelow: false,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: InkWell(
-                        onTap: () => setState(() => _selectedIndex = i),
-                        child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 10, horizontal: 4),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.navRailSelected.withValues(alpha: 0.25)
-                              : Colors.transparent,
-                          border: selected
-                              ? const Border(
-                                  left: BorderSide(
-                                      color: Colors.white, width: 3))
-                              : null,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              item.icon,
-                              color: selected ? Colors.white : Colors.white60,
-                              size: 20,
+            const Divider(color: Colors.white24, height: 1, thickness: 1),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: _navItems.asMap().entries.map((entry) {
+                    final i = entry.key;
+                    final item = entry.value;
+                    final selected = _selectedIndex == i;
+                    return Tooltip(
+                      message: item.label,
+                      preferBelow: false,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: InkWell(
+                          onTap: () => setState(() => _selectedIndex = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 10, horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.navRailSelected.withValues(alpha: 0.25)
+                                  : Colors.transparent,
+                              border: selected
+                                  ? const Border(
+                                      left: BorderSide(
+                                          color: Colors.white, width: 3))
+                                  : null,
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              item.label,
-                              style: TextStyle(
-                                color: selected
-                                    ? Colors.white
-                                    : Colors.white60,
-                                fontSize: 8.5,
-                                fontWeight: selected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item.icon,
+                                  color: selected ? Colors.white : Colors.white60,
+                                  size: 20,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  item.label,
+                                  style: TextStyle(
+                                    color: selected
+                                        ? Colors.white
+                                        : Colors.white60,
+                                    fontSize: 8.5,
+                                    fontWeight: selected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),   // MediaQuery
     );
   }
 }

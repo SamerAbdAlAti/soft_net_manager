@@ -86,84 +86,546 @@ void _openPdfPreview(
   );
 }
 
-// ─── PDF helpers ─────────────────────────────────────────────────────────────
+// ─── PDF design tokens ────────────────────────────────────────────────────────
+
+// Loaded once per PDF build — covers ₪ (U+20AA) and other chars Cairo lacks
+pw.Font? _pdfFallbackFont;
 
 Future<({pw.Font regular, pw.Font bold})> _loadFonts() async {
   final r = await PdfGoogleFonts.cairoRegular();
   final b = await PdfGoogleFonts.cairoBold();
+  _pdfFallbackFont = await PdfGoogleFonts.notoSansRegular();
   return (regular: r, bold: b);
 }
 
-final _pdfBlue  = PdfColor.fromHex('1565C0');
-final _pdfGreen = PdfColor.fromHex('388E3C');
-final _pdfRed   = PdfColor.fromHex('D32F2F');
-final _pdfGrey  = PdfColor.fromHex('F5F5F5');
+final _pdfBlue      = PdfColor.fromHex('1565C0');
+final _pdfDarkBlue  = PdfColor.fromHex('0D47A1');
+final _pdfGreen     = PdfColor.fromHex('2E7D32');
+final _pdfRed       = PdfColor.fromHex('C62828');
+final _pdfLightBlue = PdfColor.fromHex('E3F2FD');
+final _pdfSilver    = PdfColor.fromHex('FAFAFA');
 
 pw.TextStyle _ts(pw.Font regular, pw.Font bold, double size,
     {bool isBold = false, PdfColor? color}) =>
-    pw.TextStyle(font: isBold ? bold : regular, fontSize: size, color: color);
+    pw.TextStyle(
+      font: isBold ? bold : regular,
+      fontSize: size,
+      color: color,
+      fontFallback: _pdfFallbackFont != null ? [_pdfFallbackFont!] : [],
+    );
+
+// ─── Shared header ────────────────────────────────────────────────────────────
+
+String _pdfPeriod(DateTime from, DateTime to) =>
+    'الفترة: ${DateFormatUtils.formatDate(from)} — ${DateFormatUtils.formatDate(to)}';
 
 pw.Widget _pdfHeader(pw.Font r, pw.Font b, String title, DateTime from, DateTime to) =>
     pw.Container(
-      padding: const pw.EdgeInsets.all(14),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: pw.BoxDecoration(
-        color: _pdfBlue,
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+        gradient: pw.LinearGradient(
+          colors: [_pdfDarkBlue, _pdfBlue],
+          begin: pw.Alignment.centerRight,
+          end: pw.Alignment.centerLeft,
+        ),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
       ),
-      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text(title, style: _ts(r, b, 17, isBold: true, color: PdfColors.white),
-            textDirection: pw.TextDirection.rtl),
-        pw.SizedBox(height: 4),
-        pw.Text('الفترة: ${DateFormatUtils.formatDate(from)}  ←  ${DateFormatUtils.formatDate(to)}',
-            style: _ts(r, b, 10, color: const PdfColor(1, 1, 1, 0.75)),
-            textDirection: pw.TextDirection.rtl),
-      ]),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text(title,
+                style: _ts(r, b, 18, isBold: true, color: PdfColors.white),
+                textDirection: pw.TextDirection.rtl),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              _pdfPeriod(from, to),
+              style: _ts(r, b, 9.5, color: const PdfColor(1, 1, 1, 0.78)),
+              textDirection: pw.TextDirection.rtl,
+            ),
+          ]),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: pw.BoxDecoration(
+              color: const PdfColor(1, 1, 1, 0.15),
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+            ),
+            child: pw.Text('شبكة سوفت',
+                style: _ts(r, b, 9, color: const PdfColor(1, 1, 1, 0.85)),
+                textDirection: pw.TextDirection.rtl),
+          ),
+        ],
+      ),
     );
 
+// ─── Section divider ──────────────────────────────────────────────────────────
+
 pw.Widget _pdfSection(pw.Font r, pw.Font b, String title) => pw.Container(
-  margin: const pw.EdgeInsets.only(top: 14, bottom: 5),
-  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  decoration: pw.BoxDecoration(
-    color: _pdfBlue,
-    borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
-  ),
-  child: pw.Text(title,
-      style: _ts(r, b, 12, isBold: true, color: PdfColors.white),
-      textDirection: pw.TextDirection.rtl),
+  margin: const pw.EdgeInsets.only(top: 18, bottom: 6),
+  child: pw.Row(children: [
+    pw.Container(width: 4, height: 22,
+        decoration: pw.BoxDecoration(
+          color: _pdfBlue,
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(2)),
+        )),
+    pw.SizedBox(width: 8),
+    pw.Text(title,
+        style: _ts(r, b, 13, isBold: true, color: _pdfDarkBlue),
+        textDirection: pw.TextDirection.rtl),
+  ]),
 );
+
+// ─── Table ────────────────────────────────────────────────────────────────────
 
 pw.Widget _pdfTable(pw.Font r, pw.Font b, List<String> headers,
     List<List<String>> rows, {List<List<String>>? totalsRows}) {
   pw.Widget cell(String text, {bool header = false, bool total = false}) =>
       pw.Padding(
-        padding: const pw.EdgeInsets.all(5),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: pw.Text(text,
-            style: _ts(r, b, header || total ? 10 : 9.5,
+            style: _ts(r, b, header ? 9.5 : (total ? 9.5 : 9),
                 isBold: header || total,
-                color: header ? _pdfBlue : (total ? _pdfBlue : PdfColors.black)),
+                color: header
+                    ? PdfColors.white
+                    : (total ? _pdfDarkBlue : PdfColors.black)),
             textDirection: pw.TextDirection.rtl),
       );
 
   return pw.Table(
-    border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+    border: pw.TableBorder.all(color: const PdfColor(0.85, 0.85, 0.85), width: 0.4),
     children: [
       pw.TableRow(
-        decoration: pw.BoxDecoration(color: _pdfGrey),
+        decoration: pw.BoxDecoration(
+          gradient: pw.LinearGradient(
+            colors: [_pdfDarkBlue, _pdfBlue],
+            begin: pw.Alignment.centerRight,
+            end: pw.Alignment.centerLeft,
+          ),
+        ),
         children: headers.map((h) => cell(h, header: true)).toList(),
       ),
       ...rows.asMap().entries.map((e) => pw.TableRow(
         decoration: pw.BoxDecoration(
-          color: e.key.isEven ? const PdfColor(0.98, 0.98, 0.98) : PdfColors.white,
+          color: e.key.isEven ? _pdfSilver : PdfColors.white,
         ),
         children: e.value.map((v) => cell(v)).toList(),
       )),
       if (totalsRows != null)
         ...totalsRows.map((row) => pw.TableRow(
-          decoration: pw.BoxDecoration(color: PdfColor.fromHex('E3F2FD')),
+          decoration: pw.BoxDecoration(color: _pdfLightBlue),
           children: row.map((v) => cell(v, total: true)).toList(),
         )),
     ],
   );
+}
+
+// ─── Page footer ──────────────────────────────────────────────────────────────
+
+pw.Widget _pdfPageFooter(pw.Font r, pw.Font b, pw.Context ctx) =>
+    pw.Container(
+      padding: const pw.EdgeInsets.only(top: 5),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+            top: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text('شبكة سوفت - إدارة مالية',
+              style: _ts(r, b, 7.5, color: PdfColors.grey600),
+              textDirection: pw.TextDirection.rtl),
+          pw.Text('صفحة ${ctx.pageNumber} من ${ctx.pagesCount}',
+              style: _ts(r, b, 7.5, color: PdfColors.grey600)),
+        ],
+      ),
+    );
+
+// ─── Cover page (for comprehensive PDF) ──────────────────────────────────────
+
+pw.Page _pdfCoverPage(pw.Font r, pw.Font b, DateTime from, DateTime to) =>
+    pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: pw.EdgeInsets.zero,
+      build: (_) => pw.Container(
+        color: _pdfDarkBlue,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 56, vertical: 64),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            // Top bar
+            pw.Container(
+              height: 4, color: PdfColors.white,
+              margin: const pw.EdgeInsets.only(bottom: 40),
+            ),
+            // App brand
+            pw.Text('شبكة سوفت - إدارة مالية',
+                style: _ts(r, b, 12, color: const PdfColor(1, 1, 1, 0.6)),
+                textDirection: pw.TextDirection.rtl),
+            pw.SizedBox(height: 24),
+            // Report title
+            pw.Text('التقرير المالي الشامل',
+                style: _ts(r, b, 36, isBold: true, color: PdfColors.white),
+                textDirection: pw.TextDirection.rtl),
+            pw.SizedBox(height: 12),
+            // Subtitle line
+            pw.Container(width: 80, height: 3, color: _pdfGreen),
+            pw.SizedBox(height: 28),
+            // Period chip
+            pw.Container(
+              padding:
+                  const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: pw.BoxDecoration(
+                color: const PdfColor(1, 1, 1, 0.12),
+                borderRadius:
+                    const pw.BorderRadius.all(pw.Radius.circular(6)),
+                border: pw.Border.all(
+                    color: const PdfColor(1, 1, 1, 0.25), width: 0.5),
+              ),
+              child: pw.Text(
+                _pdfPeriod(from, to),
+                style: _ts(r, b, 14, color: PdfColors.white),
+                textDirection: pw.TextDirection.rtl,
+              ),
+            ),
+            pw.Spacer(),
+            // Bottom info
+            pw.Divider(color: const PdfColor(1, 1, 1, 0.2)),
+            pw.SizedBox(height: 10),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                    'تاريخ الإنشاء: ${DateFormatUtils.formatDate(DateTime.now())}',
+                    style: _ts(r, b, 9,
+                        color: const PdfColor(1, 1, 1, 0.55)),
+                    textDirection: pw.TextDirection.rtl),
+                pw.Text('تقرير سري - للاستخدام الداخلي',
+                    style: _ts(r, b, 9,
+                        color: const PdfColor(1, 1, 1, 0.45)),
+                    textDirection: pw.TextDirection.rtl),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+// ─── Financial summary table (for comprehensive PDF) ─────────────────────────
+
+pw.Widget _pdfFinancialSummary(pw.Font r, pw.Font b,
+    String Function(double) fmt, double income, double trIncome,
+    double txExp, double zExp, double totalExp, double net) {
+  pw.TableRow summaryRow(String label, String value, PdfColor color,
+      {bool bold = false, bool shaded = false}) =>
+      pw.TableRow(
+        decoration: shaded
+            ? pw.BoxDecoration(color: _pdfLightBlue)
+            : const pw.BoxDecoration(),
+        children: [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: pw.Text(label,
+                style: _ts(r, b, 10.5, isBold: bold),
+                textDirection: pw.TextDirection.rtl),
+          ),
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: pw.Text(value,
+                style: _ts(r, b, 10.5, isBold: true, color: color),
+                textDirection: pw.TextDirection.rtl),
+          ),
+        ],
+      );
+
+  return pw.Table(
+    border: pw.TableBorder.all(
+        color: const PdfColor(0.85, 0.85, 0.85), width: 0.4),
+    columnWidths: {
+      0: const pw.FlexColumnWidth(3),
+      1: const pw.FlexColumnWidth(2),
+    },
+    children: [
+      pw.TableRow(
+        decoration: pw.BoxDecoration(
+          gradient: pw.LinearGradient(
+            colors: [_pdfDarkBlue, _pdfBlue],
+            begin: pw.Alignment.centerRight,
+            end: pw.Alignment.centerLeft,
+          ),
+        ),
+        children: [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: pw.Text('البيان',
+                style: _ts(r, b, 10.5, isBold: true, color: PdfColors.white),
+                textDirection: pw.TextDirection.rtl),
+          ),
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: pw.Text('المبلغ',
+                style: _ts(r, b, 10.5, isBold: true, color: PdfColors.white),
+                textDirection: pw.TextDirection.rtl),
+          ),
+        ],
+      ),
+      summaryRow('إجمالي الدخل', fmt(income), _pdfGreen, bold: true),
+      summaryRow('    منها: إيرادات الحوالات المؤكدة', fmt(trIncome), _pdfGreen),
+      summaryRow('مصروفات المعاملات', fmt(txExp), _pdfRed),
+      summaryRow('مصروفات فواتير البطاقات', fmt(zExp), _pdfRed),
+      summaryRow('إجمالي المصروفات', fmt(totalExp), _pdfRed, bold: true),
+      summaryRow(
+          'الصافي القابل للتوزيع',
+          fmt(net),
+          net >= 0 ? _pdfGreen : _pdfRed,
+          bold: true,
+          shaded: true),
+    ],
+  );
+}
+
+// ─── Comprehensive PDF builder ────────────────────────────────────────────────
+
+Future<Uint8List> _buildComprehensivePdf(
+    Map<String, dynamic> data, DateTime from, DateTime to) async {
+  final fonts = await _loadFonts();
+  final r = fonts.regular;
+  final b = fonts.bold;
+  final fmt = NumberFormatUtils.formatAmount;
+
+  // Data extraction
+  final companyData  = data['companyData']  as List<Map<String, dynamic>>;
+  final accountData  = data['accountData']  as List<Map<String, dynamic>>;
+  final categoryData = data['categoryData'] as List<Map<String, dynamic>>;
+  final monthlyData  = data['monthlyData']  as List<Map<String, dynamic>>;
+  final txList   = data['transactions'] as List<TransactionEntity>;
+  final trList   = data['transfers']    as List<TransferEntity>;
+  final zList    = data['ziadCards']    as List<ZiadCardEntity>;
+  final companies  = data['companies']  as List;
+  final categories = data['categories'] as List;
+  final currencies = data['currencies'] as List;
+
+  final income   = (data['income']        as double?) ?? 0.0;
+  final trIncome = (data['transferIncome'] as double?) ?? 0.0;
+  final txExp    = (data['txExpenses']    as double?) ?? 0.0;
+  final zExp     = (data['ziadExpenses']  as double?) ?? 0.0;
+  final totalExp = (data['totalExpenses'] as double?) ?? 0.0;
+  final net      = (data['net']           as double?) ?? 0.0;
+
+  String cName(int id)   => (companies .where((c) => c.id == id).firstOrNull?.name ?? '—') as String;
+  String catName(int id) => (categories.where((c) => c.id == id).firstOrNull?.name ?? '—') as String;
+  String sym(int id)     => (currencies.where((c) => c.id == id).firstOrNull?.symbol ?? '') as String;
+
+  final pdf = pw.Document();
+
+  // ── Cover page ──────────────────────────────────────────────────────────────
+  pdf.addPage(_pdfCoverPage(r, b, from, to));
+
+  // ── All sections (auto-paginated) ───────────────────────────────────────────
+  pdf.addPage(pw.MultiPage(
+    pageFormat: PdfPageFormat.a4,
+    margin: const pw.EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+    textDirection: pw.TextDirection.rtl,
+    footer: (ctx) => _pdfPageFooter(r, b, ctx),
+    build: (_) => [
+      _pdfHeader(r, b, 'التقرير المالي الشامل', from, to),
+
+      // ── 1. Financial Summary ────────────────────────────────────────────────
+      _pdfSection(r, b, '١ · الملخص المالي'),
+      pw.SizedBox(height: 6),
+      _pdfFinancialSummary(r, b, fmt, income, trIncome, txExp, zExp, totalExp, net),
+
+      // ── 2. Companies ───────────────────────────────────────────────────────
+      _pdfSection(r, b, '٢ · التفصيل حسب الشركة'),
+      pw.SizedBox(height: 6),
+      if (companyData.isEmpty)
+        pw.Text('لا توجد بيانات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else
+        _pdfTable(r, b,
+          ['الشركة', 'الدخل', 'المصروفات', 'الصافي'],
+          companyData.map((c) => [
+            c['name'] as String,
+            fmt(c['income']   as double),
+            fmt(c['expenses'] as double),
+            '${(c['net'] as double) >= 0 ? '+' : ''}${fmt(c['net'] as double)}',
+          ]).toList(),
+          totalsRows: [[
+            'الإجمالي',
+            fmt(companyData.fold(0.0, (s, c) => s + (c['income']   as double))),
+            fmt(companyData.fold(0.0, (s, c) => s + (c['expenses'] as double))),
+            '${net >= 0 ? '+' : ''}${fmt(companyData.fold(0.0, (s, c) => s + (c['net'] as double)))}',
+          ]],
+        ),
+
+      // ── 3. Accounts ────────────────────────────────────────────────────────
+      _pdfSection(r, b, '٣ · التفصيل حسب الحساب'),
+      pw.SizedBox(height: 6),
+      if (accountData.isEmpty)
+        pw.Text('لا توجد بيانات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else
+        _pdfTable(r, b,
+          ['الحساب', 'الدخل', 'المصروفات', 'الصافي'],
+          accountData.map((a) => [
+            a['name'] as String,
+            fmt(a['income']   as double),
+            fmt(a['expenses'] as double),
+            '${(a['net'] as double) >= 0 ? '+' : ''}${fmt(a['net'] as double)}',
+          ]).toList(),
+          totalsRows: [[
+            'الإجمالي',
+            fmt(accountData.fold(0.0, (s, a) => s + (a['income']   as double))),
+            fmt(accountData.fold(0.0, (s, a) => s + (a['expenses'] as double))),
+            '${net >= 0 ? '+' : ''}${fmt(accountData.fold(0.0, (s, a) => s + (a['net'] as double)))}',
+          ]],
+        ),
+
+      // ── 4. Categories ──────────────────────────────────────────────────────
+      _pdfSection(r, b, '٤ · المصروفات حسب الفئة'),
+      pw.SizedBox(height: 6),
+      if (categoryData.isEmpty)
+        pw.Text('لا توجد بيانات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else
+        _pdfTable(r, b,
+          ['الفئة', 'المبلغ', 'النسبة %'],
+          categoryData.map((c) => [
+            c['name'] as String,
+            fmt(c['amount'] as double),
+            '${(c['percentage'] as double).toStringAsFixed(1)}%',
+          ]).toList(),
+          totalsRows: [[
+            'الإجمالي',
+            fmt(categoryData.fold(0.0, (s, c) => s + (c['amount'] as double))),
+            '100%',
+          ]],
+        ),
+
+      // ── 5. Monthly ─────────────────────────────────────────────────────────
+      _pdfSection(r, b, '٥ · التحليل الشهري'),
+      pw.SizedBox(height: 6),
+      if (monthlyData.isEmpty)
+        pw.Text('لا توجد بيانات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else
+        _pdfTable(r, b,
+          ['الشهر', 'الدخل', 'حوالات', 'مصر.معاملات', 'فواتير', 'الصافي'],
+          monthlyData.map((m) => [
+            _monthLabel(m['month'] as String),
+            fmt(m['income']       as double),
+            fmt(m['trIncome']     as double),
+            fmt(m['txExpenses']   as double),
+            fmt(m['ziadExpenses'] as double),
+            '${(m['net'] as double) >= 0 ? '+' : ''}${fmt(m['net'] as double)}',
+          ]).toList(),
+          totalsRows: [[
+            'الإجمالي',
+            fmt(monthlyData.fold(0.0, (s, m) => s + (m['income']       as double))),
+            fmt(monthlyData.fold(0.0, (s, m) => s + (m['trIncome']     as double))),
+            fmt(monthlyData.fold(0.0, (s, m) => s + (m['txExpenses']   as double))),
+            fmt(monthlyData.fold(0.0, (s, m) => s + (m['ziadExpenses'] as double))),
+            '${net >= 0 ? '+' : ''}${fmt(monthlyData.fold(0.0, (s, m) => s + (m['net'] as double)))}',
+          ]],
+        ),
+
+      // ── 6. Transactions ────────────────────────────────────────────────────
+      _pdfSection(r, b, '٦ · المعاملات التفصيلية (${txList.length} سجل)'),
+      pw.SizedBox(height: 6),
+      if (txList.isEmpty)
+        pw.Text('لا توجد معاملات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else ...[
+        _pdfTable(r, b,
+          ['التاريخ', 'النوع', 'الشركة', 'البيان', 'الفئة', 'المبلغ'],
+          txList.take(5000).map((t) => [
+            DateFormatUtils.formatDate(t.date),
+            t.type,
+            cName(t.companyId),
+            t.description,
+            catName(t.categoryId),
+            '${fmt(t.amount)} ${sym(t.currencyId)}',
+          ]).toList(),
+          totalsRows: [[
+            '${txList.length} سجل', '', '', '',
+            fmt(txList.where((t) => t.type == 'دخل').fold(0.0, (s, t) => s + t.amount)),
+            fmt(txList.where((t) => t.type != 'دخل').fold(0.0, (s, t) => s + t.amount)),
+          ]],
+        ),
+        if (txList.length > 5000)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 4),
+            child: pw.Text('* يُعرض أول 300 سجل فقط من أصل ${txList.length}',
+                style: _ts(r, b, 8, color: PdfColors.grey600),
+                textDirection: pw.TextDirection.rtl),
+          ),
+      ],
+
+      // ── 7. Transfers ───────────────────────────────────────────────────────
+      _pdfSection(r, b, '٧ · التحويلات (${trList.length} تحويل)'),
+      pw.SizedBox(height: 6),
+      if (trList.isEmpty)
+        pw.Text('لا توجد تحويلات', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else ...[
+        _pdfTable(r, b,
+          ['التاريخ', 'الشركة', 'المبلغ', 'البيان', 'الحالة'],
+          trList.take(5000).map((t) => [
+            DateFormatUtils.formatDate(t.dateTime),
+            cName(t.fromCompanyId),
+            '${fmt(t.amount)} ${sym(t.currencyId)}',
+            t.description,
+            t.status,
+          ]).toList(),
+          totalsRows: [[
+            '${trList.length} تحويل', '',
+            fmt(trList.fold(0.0, (s, t) => s + t.amount)),
+            '',
+            '${trList.where((t) => t.isConfirmed).length} مؤكد',
+          ]],
+        ),
+        if (trList.length > 5000)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 4),
+            child: pw.Text('* يُعرض أول 300 سجل فقط من أصل ${trList.length}',
+                style: _ts(r, b, 8, color: PdfColors.grey600),
+                textDirection: pw.TextDirection.rtl),
+          ),
+      ],
+
+      // ── 8. Ziad Cards ──────────────────────────────────────────────────────
+      _pdfSection(r, b, '٨ · فواتير البطاقات (${zList.length} بطاقة)'),
+      pw.SizedBox(height: 6),
+      if (zList.isEmpty)
+        pw.Text('لا توجد فواتير', style: _ts(r, b, 10, color: PdfColors.grey600),
+            textDirection: pw.TextDirection.rtl)
+      else ...[
+        _pdfTable(r, b,
+          ['التاريخ', 'الشركة', 'المبلغ', 'البيان', 'ملاحظة'],
+          zList.take(5000).map((z) => [
+            DateFormatUtils.formatDate(z.date),
+            cName(z.companyId),
+            '${fmt(z.amount)} ${sym(z.currencyId)}',
+            z.description,
+            z.note,
+          ]).toList(),
+          totalsRows: [[
+            '${zList.length} بطاقة', '',
+            fmt(zList.fold(0.0, (s, z) => s + z.amount)),
+            '', '',
+          ]],
+        ),
+        if (zList.length > 5000)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 4),
+            child: pw.Text('* يُعرض أول 300 سجل فقط من أصل ${zList.length}',
+                style: _ts(r, b, 8, color: PdfColors.grey600),
+                textDirection: pw.TextDirection.rtl),
+          ),
+      ],
+    ],
+  ));
+
+  return Uint8List.fromList(await pdf.save());
 }
 
 // ─── Client-side filter helpers ──────────────────────────────────────────────
@@ -187,12 +649,20 @@ Map<String, double> _filteredAgg(Map<String, dynamic> d, int? cId, int? aId) {
   final tx   = _filteredTx(d, cId, aId);
   final tr   = _filteredTr(d, cId, aId);
   final z    = _filteredZiad(d, cId, aId);
-  final inc  = tx.where((t) => t.type == 'دخل').fold(0.0, (s, t) => s + t.amount);
+  final txI  = tx.where((t) => t.type == 'دخل').fold(0.0, (s, t) => s + t.amount);
+  final trI  = tr.where((t) => t.isConfirmed).fold(0.0, (s, t) => s + t.amount);
   final txE  = tx.where((t) => t.type != 'دخل').fold(0.0, (s, t) => s + t.amount);
-  final trE  = tr.where((t) => t.isConfirmed).fold(0.0, (s, t) => s + t.amount);
   final zE   = z.fold(0.0, (s, v) => s + v.amount);
-  return {'income': inc, 'txExpenses': txE, 'transferExpenses': trE,
-          'ziadExpenses': zE, 'totalExpenses': txE + trE + zE, 'net': inc - txE - trE - zE};
+  final totalInc = txI + trI;
+  return {
+    'income':         totalInc,
+    'txIncome':       txI,
+    'transferIncome': trI,
+    'txExpenses':     txE,
+    'ziadExpenses':   zE,
+    'totalExpenses':  txE + zE,
+    'net':            totalInc - txE - zE,
+  };
 }
 
 List<Map<String, dynamic>> _filteredCategories(Map<String, dynamic> d, int? cId, int? aId) {
@@ -215,25 +685,41 @@ List<Map<String, dynamic>> _filteredMonthly(Map<String, dynamic> d, int? cId, in
   final z  = _filteredZiad(d, cId, aId);
   final m = <String, Map<String, double>>{};
   void add(String k, String f, double v) {
-    m.putIfAbsent(k, () => {'income': 0, 'txExpenses': 0, 'trExpenses': 0, 'ziadExpenses': 0});
+    m.putIfAbsent(k, () => {'income': 0, 'txIncome': 0, 'trIncome': 0, 'txExpenses': 0, 'ziadExpenses': 0});
     m[k]![f] = m[k]![f]! + v;
   }
   for (final t in tx) {
     final k = '${t.date.year}-${t.date.month.toString().padLeft(2, '0')}';
-    if (t.type == 'دخل') { add(k, 'income', t.amount); } else { add(k, 'txExpenses', t.amount); }
+    if (t.type == 'دخل') {
+      add(k, 'txIncome', t.amount);
+      add(k, 'income', t.amount);
+    } else {
+      add(k, 'txExpenses', t.amount);
+    }
   }
   for (final t in tr) {
-    if (t.isConfirmed) { add('${t.dateTime.year}-${t.dateTime.month.toString().padLeft(2, '0')}', 'trExpenses', t.amount); }
+    if (t.isConfirmed) {
+      final k = '${t.dateTime.year}-${t.dateTime.month.toString().padLeft(2, '0')}';
+      add(k, 'trIncome', t.amount);
+      add(k, 'income', t.amount);
+    }
   }
   for (final z2 in z) {
     add('${z2.date.year}-${z2.date.month.toString().padLeft(2, '0')}', 'ziadExpenses', z2.amount);
   }
   return (m.entries.map((e) {
     final inc = e.value['income']!;
-    final exp = e.value['txExpenses']! + e.value['trExpenses']! + e.value['ziadExpenses']!;
-    return {'month': e.key, 'income': inc, 'txExpenses': e.value['txExpenses']!,
-            'trExpenses': e.value['trExpenses']!, 'ziadExpenses': e.value['ziadExpenses']!,
-            'expenses': exp, 'net': inc - exp};
+    final exp = e.value['txExpenses']! + e.value['ziadExpenses']!;
+    return {
+      'month':        e.key,
+      'income':       inc,
+      'txIncome':     e.value['txIncome']!,
+      'trIncome':     e.value['trIncome']!,
+      'txExpenses':   e.value['txExpenses']!,
+      'ziadExpenses': e.value['ziadExpenses']!,
+      'expenses':     exp,
+      'net':          inc - exp,
+    };
   }).toList()..sort((a, b) => (a['month'] as String).compareTo(b['month'] as String)));
 }
 
@@ -279,6 +765,17 @@ class _ReportsPageState extends State<ReportsPage>
 
   void _load() => context.read<ReportsCubit>().load(from: _from, to: _to);
 
+  void _openComprehensivePdf(BuildContext context) {
+    final state = context.read<ReportsCubit>().state;
+    if (state is! ReportsLoaded) return;
+    _openPdfPreview(
+      context,
+      title: 'التقرير المالي الشامل',
+      filename: 'تقرير_شامل_${_from.year}-${_from.month.toString().padLeft(2,'0')}-${_from.day.toString().padLeft(2,'0')}.pdf',
+      build: () => _buildComprehensivePdf(state.data, _from, _to),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<DateRangeCubit, DateRangeState>(
@@ -314,6 +811,29 @@ class _ReportsPageState extends State<ReportsPage>
               ]),
             ),
           ]),
+          actions: [
+            BlocBuilder<ReportsCubit, ReportsState>(
+              builder: (ctx, state) => Padding(
+                padding: const EdgeInsets.only(left: 8, right: 4),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: state is ReportsLoaded
+                          ? Colors.white.withValues(alpha: 0.18)
+                          : Colors.white.withValues(alpha: 0.06),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: const Icon(Icons.picture_as_pdf, size: 15),
+                    label: const Text('تقرير شامل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    onPressed: state is ReportsLoaded ? () => _openComprehensivePdf(ctx) : null,
+                  ),
+                ),
+              ),
+            ),
+          ],
           bottom: TabBar(
             controller: _tab,
             labelColor: Colors.white,
@@ -505,8 +1025,8 @@ class _SummaryTab extends StatelessWidget {
             'net': data['net'] as double,
           };
     final income   = agg['income']!;
+    final trInc    = agg['transferIncome']!;
     final txExp    = agg['txExpenses']!;
-    final trExp    = agg['transferExpenses']!;
     final ziadExp  = agg['ziadExpenses']!;
     final totalExp = agg['totalExpenses']!;
     final net      = agg['net']!;
@@ -525,8 +1045,8 @@ class _SummaryTab extends StatelessWidget {
           border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
           children: [
             _pdfSummaryRow(r, b, 'الدخل الإجمالي', fmt(income), _pdfGreen),
+            _pdfSummaryRow(r, b, 'منها إيرادات الحوالات المؤكدة', fmt(trInc), _pdfGreen),
             _pdfSummaryRow(r, b, 'مصروفات المعاملات', fmt(txExp), _pdfRed),
-            _pdfSummaryRow(r, b, 'مصروفات التحويلات', fmt(trExp), _pdfRed),
             _pdfSummaryRow(r, b, 'مصروفات فواتير البطاقات', fmt(ziadExp), _pdfRed),
             _pdfSummaryRow(r, b, 'إجمالي المصروفات', fmt(totalExp), _pdfRed, isBold: true),
             _pdfSummaryRow(r, b, 'الصافي', fmt(net), net >= 0 ? _pdfGreen : _pdfRed, isBold: true),
@@ -551,16 +1071,16 @@ class _SummaryTab extends StatelessWidget {
     final agg      = (companyId != null || accountId != null)
         ? _filteredAgg(data, companyId, accountId)
         : <String, double>{
-            'income':           data['income']    as double,
-            'txExpenses':       data['txExpenses'] as double,
-            'transferExpenses': data['transferExpenses'] as double,
-            'ziadExpenses':     data['ziadExpenses'] as double,
-            'totalExpenses':    data['totalExpenses'] as double,
-            'net':              data['net'] as double,
+            'income':         data['income']         as double,
+            'transferIncome': data['transferIncome']  as double,
+            'txExpenses':     data['txExpenses']      as double,
+            'ziadExpenses':   data['ziadExpenses']    as double,
+            'totalExpenses':  data['totalExpenses']   as double,
+            'net':            data['net']             as double,
           };
     final income   = agg['income']!;
+    final trInc    = agg['transferIncome']!;
     final txExp    = agg['txExpenses']!;
-    final trExp    = agg['transferExpenses']!;
     final ziadExp  = agg['ziadExpenses']!;
     final totalExp = agg['totalExpenses']!;
     final net      = agg['net']!;
@@ -579,10 +1099,10 @@ class _SummaryTab extends StatelessWidget {
             ResponsiveSummaryRow(cards: [
               SummaryCard(title: 'الدخل الإجمالي', value: fmt(income),
                   icon: Icons.trending_up, color: AppColors.incomeGreen),
+              SummaryCard(title: 'إيرادات الحوالات المؤكدة', value: fmt(trInc),
+                  icon: Icons.send, color: Colors.teal),
               SummaryCard(title: 'مصروفات المعاملات', value: fmt(txExp),
                   icon: Icons.receipt_long, color: AppColors.expenseRed),
-              SummaryCard(title: 'مصروفات التحويلات', value: fmt(trExp),
-                  icon: Icons.send, color: AppColors.pendingOrange),
               SummaryCard(title: 'مصروفات فواتير البطاقات', value: fmt(ziadExp),
                   icon: Icons.credit_card, color: Colors.purple),
               SummaryCard(title: 'إجمالي المصروفات', value: fmt(totalExp),
@@ -951,24 +1471,25 @@ class _MonthlyTab extends StatelessWidget {
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(28),
       textDirection: pw.TextDirection.rtl,
+      footer: (ctx) => _pdfPageFooter(r, b, ctx),
       build: (_) => [
         _pdfHeader(r, b, 'التقرير الشهري', from, to),
         pw.SizedBox(height: 14),
         _pdfSection(r, b, 'التحليل الشهري'),
         pw.SizedBox(height: 6),
         _pdfTable(r, b,
-          ['الشهر', 'الدخل', 'مصر. معاملات', 'التحويلات', 'فواتير', 'الصافي'],
+          ['الشهر', 'الدخل', 'منها حوالات', 'مصر. معاملات', 'فواتير', 'الصافي'],
           rows.map((m) => [
             _monthLabel(m['month'] as String),
-            fmt(m['income'] as double), fmt(m['txExpenses'] as double),
-            fmt(m['trExpenses'] as double), fmt(m['ziadExpenses'] as double),
+            fmt(m['income'] as double), fmt(m['trIncome'] as double),
+            fmt(m['txExpenses'] as double), fmt(m['ziadExpenses'] as double),
             fmt(m['net'] as double),
           ]).toList(),
           totalsRows: [[
             'الإجمالي',
             fmt(rows.fold(0.0, (s, m) => s + (m['income'] as double))),
+            fmt(rows.fold(0.0, (s, m) => s + (m['trIncome'] as double))),
             fmt(rows.fold(0.0, (s, m) => s + (m['txExpenses'] as double))),
-            fmt(rows.fold(0.0, (s, m) => s + (m['trExpenses'] as double))),
             fmt(rows.fold(0.0, (s, m) => s + (m['ziadExpenses'] as double))),
             fmt(rows.fold(0.0, (s, m) => s + (m['net'] as double))),
           ]],
@@ -995,8 +1516,8 @@ class _MonthlyTab extends StatelessWidget {
     }
 
     final totI  = rows.fold(0.0, (s, m) => s + (m['income']      as double));
+    final totTr = rows.fold(0.0, (s, m) => s + (m['trIncome']    as double));
     final totTx = rows.fold(0.0, (s, m) => s + (m['txExpenses']  as double));
-    final totTr = rows.fold(0.0, (s, m) => s + (m['trExpenses']  as double));
     final totZ  = rows.fold(0.0, (s, m) => s + (m['ziadExpenses'] as double));
     final totN  = rows.fold(0.0, (s, m) => s + (m['net']         as double));
 
@@ -1009,17 +1530,17 @@ class _MonthlyTab extends StatelessWidget {
       Expanded(child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: _ReportTable(
-          headers: const ['الشهر', 'الدخل', 'مصر. معاملات', 'التحويلات', 'فواتير', 'الصافي'],
+          headers: const ['الشهر', 'الدخل', 'منها حوالات', 'مصر. معاملات', 'فواتير', 'الصافي'],
           flexes: const [1.6, 1, 1, 1, 1, 1],
           aligns: const [TextAlign.start, TextAlign.end, TextAlign.end,
                          TextAlign.end,   TextAlign.end, TextAlign.end],
           rows: rows.map((m) => [
             _monthLabel(m['month'] as String),
-            fmt(m['income'] as double), fmt(m['txExpenses'] as double),
-            fmt(m['trExpenses'] as double), fmt(m['ziadExpenses'] as double),
+            fmt(m['income'] as double), fmt(m['trIncome'] as double),
+            fmt(m['txExpenses'] as double), fmt(m['ziadExpenses'] as double),
             '${(m['net'] as double) >= 0 ? '+' : ''}${fmt(m['net'] as double)}',
           ]).toList(),
-          totalsRow: ['الإجمالي', fmt(totI), fmt(totTx), fmt(totTr), fmt(totZ),
+          totalsRow: ['الإجمالي', fmt(totI), fmt(totTr), fmt(totTx), fmt(totZ),
             '${totN >= 0 ? '+' : ''}${fmt(totN)}'],
         ),
       )),
@@ -1099,6 +1620,7 @@ class _TxDetailList extends StatelessWidget {
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(24),
       textDirection: pw.TextDirection.rtl,
+      footer: (ctx) => _pdfPageFooter(r, b, ctx),
       build: (_) => [
         _pdfHeader(r, b, 'تقرير المعاملات التفصيلي', from, to),
         pw.SizedBox(height: 14),
@@ -1194,6 +1716,7 @@ class _TrDetailList extends StatelessWidget {
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(24),
       textDirection: pw.TextDirection.rtl,
+      footer: (ctx) => _pdfPageFooter(r, b, ctx),
       build: (_) => [
         _pdfHeader(r, b, 'تقرير التحويلات التفصيلي', from, to),
         pw.SizedBox(height: 14),
@@ -1282,6 +1805,7 @@ class _ZiadDetailList extends StatelessWidget {
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(24),
       textDirection: pw.TextDirection.rtl,
+      footer: (ctx) => _pdfPageFooter(r, b, ctx),
       build: (_) => [
         _pdfHeader(r, b, 'تقرير فواتير البطاقات', from, to),
         pw.SizedBox(height: 14),

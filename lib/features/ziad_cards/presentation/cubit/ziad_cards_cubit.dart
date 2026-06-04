@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../../core/state/data_changed_notifier.dart';
 import '../../domain/entities/ziad_card_entity.dart';
 import '../../domain/usecases/ziad_card_usecases.dart';
 
@@ -40,6 +42,7 @@ class ZiadCardsCubit extends Cubit<ZiadCardsState> {
   final AddZiadCard addZiadCard;
   final UpdateZiadCard updateZiadCard;
   final DeleteZiadCard deleteZiadCard;
+  final DataChangedNotifier notifier;
 
   DateTime? _from;
   DateTime? _to;
@@ -52,6 +55,7 @@ class ZiadCardsCubit extends Cubit<ZiadCardsState> {
     required this.addZiadCard,
     required this.updateZiadCard,
     required this.deleteZiadCard,
+    required this.notifier,
   }) : super(const ZiadCardsInitial());
 
   Future<void> load({
@@ -84,11 +88,20 @@ class ZiadCardsCubit extends Cubit<ZiadCardsState> {
       );
 
   Future<void> add(ZiadCardEntity card) async =>
-      (await addZiadCard(card)).fold((f) => emit(ZiadCardsError(f.message)), (_) => reload());
+      (await addZiadCard(card)).fold(
+        (f) => emit(ZiadCardsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> update(ZiadCardEntity card) async =>
-      (await updateZiadCard(card)).fold((f) => emit(ZiadCardsError(f.message)), (_) => reload());
+      (await updateZiadCard(card)).fold(
+        (f) => emit(ZiadCardsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> delete(int id) async =>
-      (await deleteZiadCard(id)).fold((f) => emit(ZiadCardsError(f.message)), (_) => reload());
+      (await deleteZiadCard(id)).fold(
+        (f) => emit(ZiadCardsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 }

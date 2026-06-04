@@ -1,7 +1,8 @@
-// entryType: 'سلفة' = loan given to partner | 'سداد' = repayment received
+// entryType: 'سلفة' = loan given | 'سداد' = repayment received
+// externalName: non-empty when the counterpart is external (not a registered partner)
 class LoanEntryEntity {
   final int id;
-  final int partnerId;
+  final int partnerId;      // 0 when external
   final int companyId;
   final int currencyId;
   final double amount;
@@ -9,6 +10,7 @@ class LoanEntryEntity {
   final String entryType;
   final String description;
   final String note;
+  final String externalName; // name of external debtor/creditor
   final bool isDeleted;
 
   const LoanEntryEntity({
@@ -21,6 +23,9 @@ class LoanEntryEntity {
     required this.entryType,
     this.description = '',
     this.note = '',
+    this.externalName = '',
     this.isDeleted = false,
   });
+
+  bool get isExternal => externalName.isNotEmpty;
 }

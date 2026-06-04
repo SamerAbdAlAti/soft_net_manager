@@ -5,7 +5,8 @@ import '../repositories/backup_repository.dart';
 class CreateBackup {
   final BackupRepository repository;
   CreateBackup(this.repository);
-  Future<Either<Failure, String>> call() => repository.createBackup();
+  Future<Either<Failure, String>> call({String? savePath}) =>
+      repository.createBackup(savePath: savePath);
 }
 
 class RestoreBackup {

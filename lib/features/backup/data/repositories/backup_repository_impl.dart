@@ -13,15 +13,20 @@ class BackupRepositoryImpl implements BackupRepository {
   BackupRepositoryImpl(this._prefs);
 
   @override
-  Future<Either<Failure, String>> createBackup() async {
+  Future<Either<Failure, String>> createBackup({String? savePath}) async {
     try {
       final docsDir = await getApplicationDocumentsDirectory();
       final dbDir = Directory(p.join(docsDir.path, 'objectbox'));
-      final backupDir = Directory(p.join(docsDir.path, 'backups'));
-      if (!backupDir.existsSync()) backupDir.createSync(recursive: true);
 
-      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').substring(0, 19);
-      final zipPath = p.join(backupDir.path, 'backup_$timestamp.zip');
+      final String zipPath;
+      if (savePath != null) {
+        zipPath = savePath;
+      } else {
+        final backupDir = Directory(p.join(docsDir.path, 'backups'));
+        if (!backupDir.existsSync()) backupDir.createSync(recursive: true);
+        final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').substring(0, 19);
+        zipPath = p.join(backupDir.path, 'backup_$timestamp.zip');
+      }
 
       final encoder = ZipFileEncoder();
       encoder.create(zipPath);

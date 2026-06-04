@@ -298,7 +298,7 @@
     },
     {
       "id": "8:8697031149118196421",
-      "lastPropertyId": "10:6726733020261819918",
+      "lastPropertyId": "11:7624665076620676496",
       "name": "LoanEntryOb",
       "properties": [
         {
@@ -351,6 +351,11 @@
           "id": "10:6726733020261819918",
           "name": "isDeleted",
           "type": 1
+        },
+        {
+          "id": "11:7624665076620676496",
+          "name": "externalName",
+          "type": 9
         }
       ],
       "relations": []

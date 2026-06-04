@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../../core/state/data_changed_notifier.dart';
 import '../../domain/entities/transfer_entity.dart';
 import '../../domain/usecases/transfer_usecases.dart';
 
@@ -41,6 +43,7 @@ class TransfersCubit extends Cubit<TransfersState> {
   final UpdateTransfer updateTransfer;
   final DeleteTransfer deleteTransfer;
   final UpdateTransferStatus updateTransferStatus;
+  final DataChangedNotifier notifier;
 
   DateTime? _from;
   DateTime? _to;
@@ -55,6 +58,7 @@ class TransfersCubit extends Cubit<TransfersState> {
     required this.updateTransfer,
     required this.deleteTransfer,
     required this.updateTransferStatus,
+    required this.notifier,
   }) : super(const TransfersInitial());
 
   Future<void> load({
@@ -89,14 +93,26 @@ class TransfersCubit extends Cubit<TransfersState> {
       );
 
   Future<void> add(TransferEntity transfer) async =>
-      (await addTransfer(transfer)).fold((f) => emit(TransfersError(f.message)), (_) => reload());
+      (await addTransfer(transfer)).fold(
+        (f) => emit(TransfersError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> update(TransferEntity transfer) async =>
-      (await updateTransfer(transfer)).fold((f) => emit(TransfersError(f.message)), (_) => reload());
+      (await updateTransfer(transfer)).fold(
+        (f) => emit(TransfersError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> delete(int id) async =>
-      (await deleteTransfer(id)).fold((f) => emit(TransfersError(f.message)), (_) => reload());
+      (await deleteTransfer(id)).fold(
+        (f) => emit(TransfersError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> changeStatus(int id, String status) async =>
-      (await updateTransferStatus(id, status)).fold((f) => emit(TransfersError(f.message)), (_) => reload());
+      (await updateTransferStatus(id, status)).fold(
+        (f) => emit(TransfersError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 }

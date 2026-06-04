@@ -24,4 +24,10 @@ abstract class LoansRepository {
 
   // Returns total loaned minus total repaid for a partner (all time)
   Future<Either<Failure, double>> getPartnerLoanBalance(int partnerId);
+
+  // Returns total repayments (سداد) for all partners — optional date range
+  Future<Either<Failure, double>> getTotalRepayments({DateTime? from, DateTime? to});
+
+  // Returns total outstanding balance across ALL partners (all time)
+  Future<Either<Failure, double>> getTotalOutstandingBalance();
 }

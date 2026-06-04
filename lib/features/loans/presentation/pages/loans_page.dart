@@ -11,7 +11,6 @@ import '../../../../shared/widgets/confirm_dialog.dart';
 import '../../../../shared/widgets/form_fields/amount_field.dart';
 import '../../../../shared/widgets/form_fields/date_field.dart';
 import '../../../../shared/widgets/form_fields/dropdown_field.dart';
-import '../../../../shared/widgets/period_filter_widget.dart';
 import '../../../../shared/widgets/responsive_summary_row.dart';
 import '../../../../shared/widgets/summary_card_widget.dart';
 import '../../domain/entities/loan_entry_entity.dart';
@@ -25,7 +24,10 @@ class LoansPage extends StatefulWidget {
 }
 
 class _LoansPageState extends State<LoansPage> {
-  late DateTime _from, _to;
+  // Date filter is optional — null means "all dates"
+  bool      _dateFilterEnabled = false;
+  DateTime  _from = DateFormatUtils.startOfCurrentMonth;
+  DateTime  _to   = DateFormatUtils.today;
   int? _partnerId;
   int? _companyId;
   final _searchCtrl = TextEditingController();
@@ -35,8 +37,6 @@ class _LoansPageState extends State<LoansPage> {
   @override
   void initState() {
     super.initState();
-    _from = DateFormatUtils.startOfCurrentMonth;
-    _to = DateFormatUtils.today;
     _scrollCtrl.addListener(() {
       if (_scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 200) {
         setState(() => _displayCount += AppConstants.pageSize);
@@ -55,10 +55,16 @@ class _LoansPageState extends State<LoansPage> {
   void _load() {
     _displayCount = AppConstants.pageSize;
     context.read<LoansCubit>().load(
-      from: _from, to: _to, partnerId: _partnerId, companyId: _companyId,
+      from: _dateFilterEnabled ? _from : null,
+      to:   _dateFilterEnabled ? _to   : null,
+      partnerId: _partnerId,
+      companyId: _companyId,
       searchText: _searchCtrl.text.isEmpty ? null : _searchCtrl.text,
     );
   }
+
+  String _fmtDate(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -99,11 +105,54 @@ class _LoansPageState extends State<LoansPage> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(children: [
-              PeriodFilterWidget(
-                from: _from, to: _to,
-                onFromChanged: (d) { setState(() => _from = d); _load(); },
-                onToChanged: (d) { setState(() => _to = d); _load(); },
-              ),
+              // ── Optional date filter ───────────────────────────────────
+              Row(children: [
+                const Icon(Icons.date_range, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                const Text('فلتر التاريخ:',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(width: 4),
+                Switch(
+                  value: _dateFilterEnabled,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: (v) { setState(() => _dateFilterEnabled = v); _load(); },
+                ),
+                if (_dateFilterEnabled) ...[
+                  const SizedBox(width: 8),
+                  _DateFilterButton(
+                    label: 'من: ${_fmtDate(_from)}',
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: _from,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                        locale: const Locale('ar'),
+                      );
+                      if (picked != null) { setState(() => _from = picked); _load(); }
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('—', style: TextStyle(color: context.colors.textSecondary)),
+                  ),
+                  _DateFilterButton(
+                    label: 'إلى: ${_fmtDate(_to)}',
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: _to,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                        locale: const Locale('ar'),
+                      );
+                      if (picked != null) { setState(() => _to = picked); _load(); }
+                    },
+                  ),
+                ] else
+                  Text('كل التواريخ',
+                      style: TextStyle(fontSize: 12, color: context.colors.textSecondary)),
+              ]),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: DropdownButtonFormField<int?>(
@@ -159,13 +208,13 @@ class _LoansPageState extends State<LoansPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             // Summary cards
             ResponsiveSummaryRow(cards: [
-              SummaryCard(title: 'إجمالي السلف',
+              SummaryCard(title: 'إجمالي السلف (الفترة)',
                 value: NumberFormatUtils.formatAmount(state.totalLoaned),
                 icon: Icons.arrow_upward, color: AppColors.expenseRed),
-              SummaryCard(title: 'إجمالي السداد',
+              SummaryCard(title: 'إجمالي السداد (الفترة)',
                 value: NumberFormatUtils.formatAmount(state.totalRepaid),
                 icon: Icons.arrow_downward, color: AppColors.incomeGreen),
-              SummaryCard(title: 'الرصيد المتبقي',
+              SummaryCard(title: 'الرصيد المتبقي الكلي',
                 value: NumberFormatUtils.formatAmount(state.outstanding),
                 icon: Icons.account_balance_wallet,
                 color: state.outstanding > 0 ? AppColors.pendingOrange : AppColors.incomeGreen),
@@ -222,7 +271,7 @@ class _LoansPageState extends State<LoansPage> {
                   columns: const [
                     DataColumn(label: Text('التاريخ')),
                     DataColumn(label: Text('النوع')),
-                    DataColumn(label: Text('الشريك')),
+                    DataColumn(label: Text('الشريك / الطرف')),
                     DataColumn(label: Text('الشركة')),
                     DataColumn(label: Text('المبلغ'), numeric: true),
                     DataColumn(label: Text('العملة')),
@@ -250,7 +299,13 @@ class _LoansPageState extends State<LoansPage> {
                               color: isLoan ? AppColors.expenseRed : AppColors.incomeGreen,
                             )),
                       )),
-                      DataCell(Text(partner?.name ?? '—', style: const TextStyle(fontSize: 12))),
+                      DataCell(e.isExternal
+                          ? Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.person_outline, size: 13, color: Colors.orange),
+                              const SizedBox(width: 4),
+                              Text(e.externalName, style: const TextStyle(fontSize: 12, color: Colors.orange)),
+                            ])
+                          : Text(partner?.name ?? '—', style: const TextStyle(fontSize: 12))),
                       DataCell(Text(company?.name ?? '—', style: const TextStyle(fontSize: 12))),
                       DataCell(Text(
                         NumberFormatUtils.formatAmount(e.amount),
@@ -345,6 +400,38 @@ class _LoansPageState extends State<LoansPage> {
 
 }
 
+// ─── Date filter button ───────────────────────────────────────────────────────
+
+class _DateFilterButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _DateFilterButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(6),
+            color: AppColors.primary.withValues(alpha: 0.05),
+          ),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w500)),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Loan Entry Dialog ────────────────────────────────────────────────────────
 
 class _LoanEntryDialog extends StatefulWidget {
@@ -365,24 +452,30 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
   late DateTime _date;
   int? _partnerId, _companyId, _currencyId;
   String _entryType = 'سلفة';
-  final _amountCtrl = TextEditingController();
-  final _descCtrl = TextEditingController();
-  final _noteCtrl = TextEditingController();
+  bool _isExternal = false;
+  final _amountCtrl      = TextEditingController();
+  final _descCtrl        = TextEditingController();
+  final _noteCtrl        = TextEditingController();
+  final _externalCtrl    = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     final e = widget.entry;
-    _date = e?.date ?? DateTime.now();
+    _date      = e?.date      ?? DateTime.now();
     _entryType = e?.entryType ?? 'سلفة';
-    _partnerId = e?.partnerId == 0 ? null : e?.partnerId;
-    _companyId = e?.companyId == 0 ? null : e?.companyId;
+    _isExternal = e?.isExternal ?? false;
+    _partnerId  = e?.partnerId == 0 ? null : e?.partnerId;
+    _companyId  = e?.companyId == 0 ? null : e?.companyId;
     _currencyId = e?.currencyId == 0 ? null : e?.currencyId;
-    _amountCtrl.text = e != null ? e.amount.toStringAsFixed(2) : '';
-    _descCtrl.text = e?.description ?? '';
-    _noteCtrl.text = e?.note ?? '';
+    _amountCtrl.text   = e != null ? e.amount.toStringAsFixed(2) : '';
+    _descCtrl.text     = e?.description ?? '';
+    _noteCtrl.text     = e?.note ?? '';
+    _externalCtrl.text = e?.externalName ?? '';
 
-    if (_partnerId == null) _partnerId = widget.partners.firstOrNull?.id;
+    if (!_isExternal && _partnerId == null) {
+      _partnerId = widget.partners.firstOrNull?.id;
+    }
     if (_companyId == null) _companyId = widget.loaded?.activeCompanies.firstOrNull?.id;
     if (_currencyId == null) {
       final shekel = widget.loaded?.activeCurrencies.where((c) => c.name == 'شيكل').firstOrNull;
@@ -395,11 +488,14 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
     _amountCtrl.dispose();
     _descCtrl.dispose();
     _noteCtrl.dispose();
+    _externalCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final externalLabel = _entryType == 'سلفة' ? 'اسم المدين (الطرف الخارجي)' : 'اسم الدائن (الطرف الخارجي)';
+
     return AlertDialog(
       title: Text(widget.entry == null ? 'إضافة قيد' : 'تعديل قيد'),
       content: SizedBox(
@@ -408,7 +504,7 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              // Entry type toggle
+              // ── Entry type: سلفة / سداد ────────────────────────────────
               Row(children: [
                 Expanded(
                   child: _TypeButton(
@@ -428,18 +524,54 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
                   ),
                 ),
               ]),
+              const SizedBox(height: 12),
+
+              // ── Source: شريك / أخرى ───────────────────────────────────
+              Row(children: [
+                Expanded(
+                  child: _TypeButton(
+                    label: 'شريك', icon: Icons.people,
+                    selected: !_isExternal,
+                    color: AppColors.primary,
+                    onTap: () => setState(() => _isExternal = false),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _TypeButton(
+                    label: 'أخرى', icon: Icons.person_outline,
+                    selected: _isExternal,
+                    color: Colors.orange,
+                    onTap: () => setState(() => _isExternal = true),
+                  ),
+                ),
+              ]),
               const SizedBox(height: 16),
+
               DateField(label: 'التاريخ', value: _date, onChanged: (d) => setState(() => _date = d)),
               const SizedBox(height: 12),
-              DropdownField<int?>(
-                label: 'الشريك', value: _partnerId,
-                items: widget.partners
-                    .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                    .toList(),
-                onChanged: (v) => setState(() => _partnerId = v),
-                validator: (v) => v == null ? 'مطلوب' : null,
-              ),
+
+              // Partner dropdown OR external name field
+              if (!_isExternal)
+                DropdownField<int?>(
+                  label: 'الشريك', value: _partnerId,
+                  items: widget.partners
+                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _partnerId = v),
+                  validator: (v) => v == null ? 'مطلوب' : null,
+                )
+              else
+                TextFormField(
+                  controller: _externalCtrl,
+                  decoration: InputDecoration(
+                    labelText: externalLabel,
+                    prefixIcon: const Icon(Icons.person_outline, size: 18),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
+                ),
               const SizedBox(height: 12),
+
               DropdownField<int?>(
                 label: 'الشركة', value: _companyId,
                 items: (widget.loaded?.activeCompanies ?? [])
@@ -480,7 +612,7 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
             if (!_formKey.currentState!.validate()) return;
             widget.onSave(LoanEntryEntity(
               id: widget.entry?.id ?? 0,
-              partnerId: _partnerId!,
+              partnerId: _isExternal ? 0 : (_partnerId ?? 0),
               companyId: _companyId!,
               currencyId: _currencyId!,
               amount: double.parse(_amountCtrl.text),
@@ -488,6 +620,7 @@ class _LoanEntryDialogState extends State<_LoanEntryDialog> {
               entryType: _entryType,
               description: _descCtrl.text,
               note: _noteCtrl.text,
+              externalName: _isExternal ? _externalCtrl.text.trim() : '',
             ));
             Navigator.pop(context);
           },

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../../core/state/data_changed_notifier.dart';
 import '../../domain/entities/loan_entry_entity.dart';
 import '../../domain/entities/partner_entity.dart';
 import '../../domain/usecases/loans_usecases.dart';
@@ -76,6 +77,7 @@ class LoansCubit extends Cubit<LoansState> {
   final AddPartner addPartner;
   final UpdatePartner updatePartner;
   final DeletePartner deletePartner;
+  final DataChangedNotifier notifier;
 
   DateTime? _from;
   DateTime? _to;
@@ -92,6 +94,7 @@ class LoansCubit extends Cubit<LoansState> {
     required this.addPartner,
     required this.updatePartner,
     required this.deletePartner,
+    required this.notifier,
   }) : super(const LoansInitial());
 
   Future<void> load({
@@ -119,42 +122,51 @@ class LoansCubit extends Cubit<LoansState> {
       (f) => emit(LoansError(f.message)),
       (entries) => partnersResult.fold(
         (f) => emit(LoansError(f.message)),
-        (partners) {
-          final loaned = entries
+        (partners) async {
+          // Period totals — from the filtered (date-range) entries only
+          final filteredLoaned = entries
               .where((e) => e.entryType == 'سلفة')
               .fold(0.0, (s, e) => s + e.amount);
-          final repaid = entries
+          final filteredRepaid = entries
               .where((e) => e.entryType == 'سداد')
               .fold(0.0, (s, e) => s + e.amount);
 
-          // Per-partner balance (across all time, not just filtered period)
+          // All-time entries — no date filter, keep other filters (partner/company)
+          final allEntriesResult = await getLoanEntries(
+            partnerId: partnerId, companyId: companyId);
+          final allEntries = allEntriesResult.getOrElse(() => <LoanEntryEntity>[]);
+
+          // All-time per-partner balances
+          double totalOutstanding = 0.0;
           final balances = <PartnerBalance>[];
           for (final p in partners) {
-            final pEntries = entries.where((e) => e.partnerId == p.id);
-            final pLoaned = pEntries
+            final pAll = allEntries.where((e) => e.partnerId == p.id);
+            final pLoaned = pAll
                 .where((e) => e.entryType == 'سلفة')
                 .fold(0.0, (s, e) => s + e.amount);
-            final pRepaid = pEntries
+            final pRepaid = pAll
                 .where((e) => e.entryType == 'سداد')
                 .fold(0.0, (s, e) => s + e.amount);
+            final pBalance = pLoaned - pRepaid;
+            totalOutstanding += pBalance;
             if (pLoaned > 0 || pRepaid > 0) {
               balances.add(PartnerBalance(
                 partnerId: p.id,
                 partnerName: p.name,
                 loaned: pLoaned,
                 repaid: pRepaid,
-                balance: pLoaned - pRepaid,
+                balance: pBalance,
               ));
             }
           }
 
           emit(LoansLoaded(
-            entries: entries,
+            entries: entries,         // filtered for display
             partners: partners,
-            totalLoaned: loaned,
-            totalRepaid: repaid,
-            outstanding: loaned - repaid,
-            partnerBalances: balances,
+            totalLoaned: filteredLoaned,  // period total
+            totalRepaid: filteredRepaid,  // period total
+            outstanding: totalOutstanding, // ALL-TIME
+            partnerBalances: balances,    // ALL-TIME per partner
           ));
         },
       ),
@@ -166,19 +178,34 @@ class LoansCubit extends Cubit<LoansState> {
         companyId: _companyId, searchText: _searchText);
 
   Future<void> addEntry(LoanEntryEntity e) async =>
-      (await addLoanEntry(e)).fold((f) => emit(LoansError(f.message)), (_) => reload());
+      (await addLoanEntry(e)).fold(
+        (f) => emit(LoansError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> updateEntry(LoanEntryEntity e) async =>
-      (await updateLoanEntry(e)).fold((f) => emit(LoansError(f.message)), (_) => reload());
+      (await updateLoanEntry(e)).fold(
+        (f) => emit(LoansError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> deleteEntry(int id) async =>
-      (await deleteLoanEntry(id)).fold((f) => emit(LoansError(f.message)), (_) => reload());
+      (await deleteLoanEntry(id)).fold(
+        (f) => emit(LoansError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> savePartner(PartnerEntity p) async {
     final result = p.id == 0 ? await addPartner(p) : await updatePartner(p);
-    result.fold((f) => emit(LoansError(f.message)), (_) => reload());
+    result.fold(
+      (f) => emit(LoansError(f.message)),
+      (_) => reload().then((_) => notifier.notify()),
+    );
   }
 
   Future<void> removePartner(int id) async =>
-      (await deletePartner(id)).fold((f) => emit(LoansError(f.message)), (_) => reload());
+      (await deletePartner(id)).fold(
+        (f) => emit(LoansError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 }

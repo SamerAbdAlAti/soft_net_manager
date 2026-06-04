@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/state/data_changed_notifier.dart';
 import '../../../../core/state/date_range_cubit.dart';
 import '../../../../core/state/font_scale_cubit.dart';
 import '../../../../core/utils/date_format_utils.dart';
@@ -35,7 +36,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
     context.read<LookupsCubit>().loadAll();
     context.read<BackupCubit>().loadLastBackup();
     context.read<LoansCubit>().load();
@@ -44,9 +45,9 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
   @override
   void didUpdateWidget(SettingsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_tabCtrl.length != 3) {
+    if (_tabCtrl.length != 4) {
       _tabCtrl.dispose();
-      _tabCtrl = TabController(length: 3, vsync: this);
+      _tabCtrl = TabController(length: 4, vsync: this);
     }
   }
 
@@ -64,9 +65,10 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
           unselectedLabelColor: Colors.white60,
           indicatorColor: Colors.white,
           tabs: const [
-            Tab(icon: Icon(Icons.list), text: 'القوائم المرجعية'),
-            Tab(icon: Icon(Icons.people), text: 'الشركاء'),
-            Tab(icon: Icon(Icons.backup), text: 'النسخ الاحتياطي'),
+            Tab(icon: Icon(Icons.list),       text: 'القوائم المرجعية'),
+            Tab(icon: Icon(Icons.people),     text: 'الشركاء'),
+            Tab(icon: Icon(Icons.calculate),  text: 'خيارات الحساب'),
+            Tab(icon: Icon(Icons.backup),     text: 'النسخ الاحتياطي'),
           ],
         ),
       ),
@@ -75,6 +77,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
         children: [
           _LookupsTab(),
           const _PartnersTab(),
+          const _CalcOptionsTab(),
           _BackupTab(),
         ],
       ),
@@ -1123,6 +1126,178 @@ class _ResetTabState extends State<_ResetTab> {
   }
 }
 
+// ─── Calc Options Tab ─────────────────────────────────────────────────────────
+
+class _CalcOptionsTab extends StatefulWidget {
+  const _CalcOptionsTab();
+  @override
+  State<_CalcOptionsTab> createState() => _CalcOptionsTabState();
+}
+
+class _CalcOptionsTabState extends State<_CalcOptionsTab> {
+  late bool _loansAsIncome;
+  late bool _allTransfersIncome;
+  late bool _excludeZiad;
+
+  @override
+  void initState() {
+    super.initState();
+    final prefs = sl<SharedPreferences>();
+    _loansAsIncome      = prefs.getBool(AppConstants.loansAsIncomeKey)      ?? false;
+    _allTransfersIncome = prefs.getBool(AppConstants.allTransfersIncomeKey) ?? false;
+    _excludeZiad        = prefs.getBool(AppConstants.excludeZiadKey)        ?? false;
+  }
+
+  Future<void> _save() async {
+    final prefs = sl<SharedPreferences>();
+    await prefs.setBool(AppConstants.loansAsIncomeKey,      _loansAsIncome);
+    await prefs.setBool(AppConstants.allTransfersIncomeKey, _allTransfersIncome);
+    await prefs.setBool(AppConstants.excludeZiadKey,        _excludeZiad);
+    // Trigger Dashboard + Reports to reload with the new settings
+    sl<DataChangedNotifier>().notify();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+            // ── Header ────────────────────────────────────────────────────
+            Row(children: [
+              const Icon(Icons.calculate, color: AppColors.primary, size: 22),
+              const SizedBox(width: 8),
+              const Text('خيارات حساب توزيع الأرباح',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              'تُطبَّق هذه الخيارات تلقائياً عند فتح صفحة توزيع الأرباح.',
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Options card ──────────────────────────────────────────────
+            Card(
+              child: Column(children: [
+
+                // Option 1 — loans as income
+                _OptionTile(
+                  icon: Icons.person_add_alt,
+                  iconColor: AppColors.incomeGreen,
+                  title: 'احتساب رصيد سلف الشركاء كدخل',
+                  subtitle: 'يُضاف إجمالي رصيد الديون المستحقة على الشركاء إلى الدخل '
+                      'عند حساب الأرباح القابلة للتوزيع.',
+                  value: _loansAsIncome,
+                  onChanged: (v) { setState(() => _loansAsIncome = v); _save(); },
+                ),
+
+                Divider(height: 1, indent: 16, endIndent: 16,
+                    color: context.colors.divider),
+
+                // Option 2 — all transfers as income
+                _OptionTile(
+                  icon: Icons.swap_horiz,
+                  iconColor: Colors.teal,
+                  title: 'تضمين الحوالات غير المؤكدة كدخل',
+                  subtitle: 'إضافة الحوالات في حالة "لم يتم التحويل" إلى الدخل '
+                      'إضافةً إلى الحوالات المؤكدة.',
+                  value: _allTransfersIncome,
+                  onChanged: (v) { setState(() => _allTransfersIncome = v); _save(); },
+                ),
+
+                Divider(height: 1, indent: 16, endIndent: 16,
+                    color: context.colors.divider),
+
+                // Option 3 — exclude Ziad cards
+                _OptionTile(
+                  icon: Icons.credit_card_off,
+                  iconColor: Colors.orange,
+                  title: 'استبعاد فواتير البطاقات من المصروفات',
+                  subtitle: 'عدم احتساب مبالغ فواتير البطاقات (زياد) ضمن المصروفات '
+                      'عند حساب صافي الأرباح.',
+                  value: _excludeZiad,
+                  onChanged: (v) { setState(() => _excludeZiad = v); _save(); },
+                ),
+              ]),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Info note ─────────────────────────────────────────────────
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+              ),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'يمكن تعديل هذه الخيارات مؤقتاً من داخل صفحة "توزيع الأرباح" '
+                    'لكل عملية حساب على حدة. التغييرات هنا تُحدِّث القيمة الافتراضية.',
+                    style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionTile extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _OptionTile({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      secondary: Container(
+        width: 36, height: 36,
+        decoration: BoxDecoration(
+          color: iconColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: iconColor, size: 18),
+      ),
+      title: Text(title,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(subtitle,
+            style: TextStyle(fontSize: 11, color: context.colors.textSecondary)),
+      ),
+      value: value,
+      onChanged: onChanged,
+      activeThumbColor: AppColors.primary,
+      activeTrackColor: AppColors.primary.withValues(alpha: 0.35),
+    );
+  }
+}
+
 // ─── Backup Tab ───────────────────────────────────────────────────────────────
 
 class _BackupTab extends StatelessWidget {
@@ -1131,8 +1306,18 @@ class _BackupTab extends StatelessWidget {
     return BlocConsumer<BackupCubit, BackupState>(
       listener: (ctx, state) {
         if (state is BackupSuccess) {
+          final fileName = state.path.split(RegExp(r'[/\\]')).last;
           ScaffoldMessenger.of(ctx).showSnackBar(
-            SnackBar(content: Text('تم الحفظ: ${state.path}'), backgroundColor: AppColors.incomeGreen));
+            SnackBar(
+              content: Row(children: [
+                const Icon(Icons.check_circle, color: Colors.white, size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text('تم الحفظ: $fileName')),
+              ]),
+              backgroundColor: AppColors.incomeGreen,
+              duration: const Duration(seconds: 4),
+            ),
+          );
         } else if (state is RestoreSuccess) {
           ScaffoldMessenger.of(ctx).showSnackBar(
             const SnackBar(content: Text('تمت الاستعادة بنجاح. أعد تشغيل التطبيق.'), backgroundColor: AppColors.incomeGreen));
@@ -1172,7 +1357,21 @@ class _BackupTab extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: () => ctx.read<BackupCubit>().backup(),
+                            onPressed: () async {
+                              final now = DateTime.now();
+                              final defaultName =
+                                  'backup_${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}.zip';
+                              final savePath = await FilePicker.platform.saveFile(
+                                dialogTitle: 'حفظ النسخة الاحتياطية',
+                                fileName: defaultName,
+                                type: FileType.custom,
+                                allowedExtensions: ['zip'],
+                              );
+                              if (savePath != null && ctx.mounted) {
+                                final path = savePath.endsWith('.zip') ? savePath : '$savePath.zip';
+                                ctx.read<BackupCubit>().backup(savePath: path);
+                              }
+                            },
                             icon: const Icon(Icons.save),
                             label: const Text('إنشاء نسخة احتياطية'),
                             style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),

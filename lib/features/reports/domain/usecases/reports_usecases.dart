@@ -21,9 +21,10 @@ class GetReportsData {
 
   Future<Map<String, dynamic>> call({required DateTime from, required DateTime to}) async {
     // ── Totals ────────────────────────────────────────────────────────────────
-    final income         = await txRepo.getTotalIncome(from: from, to: to);
+    final txIncome       = await txRepo.getTotalIncome(from: from, to: to);
     final txExpenses     = await txRepo.getTotalExpenses(from: from, to: to);
-    final trExpenses     = await transferRepo.getTotalConfirmedTransfers(from: from, to: to);
+    // الحوالات المؤكدة = دخل (income), NOT expenses
+    final trIncome       = await transferRepo.getTotalConfirmedTransfers(from: from, to: to);
     final ziadExpenses   = await ziadRepo.getTotalZiadCards(from: from, to: to);
 
     // ── Lookups ───────────────────────────────────────────────────────────────
@@ -42,10 +43,12 @@ class GetReportsData {
     for (final c in companies) {
       final ci = (await txRepo.getTotalIncome(from: from, to: to, companyId: c.id)).getOrElse(() => 0);
       final ce = (await txRepo.getTotalExpenses(from: from, to: to, companyId: c.id)).getOrElse(() => 0);
+      // الحوالات المؤكدة = دخل للشركة
       final ct = (await transferRepo.getTotalConfirmedTransfers(from: from, to: to, companyId: c.id)).getOrElse(() => 0);
       final cz = (await ziadRepo.getTotalZiadCards(from: from, to: to, companyId: c.id)).getOrElse(() => 0);
-      final exp = ce + ct + cz;
-      companyData.add({'name': c.name, 'income': ci, 'expenses': exp, 'net': ci - exp});
+      final inc = ci + ct;
+      final exp = ce + cz;
+      companyData.add({'name': c.name, 'income': inc, 'expenses': exp, 'net': inc - exp});
     }
 
     // ── Per-account ───────────────────────────────────────────────────────────
@@ -53,10 +56,12 @@ class GetReportsData {
     for (final a in accounts) {
       final ai = (await txRepo.getTotalIncome(from: from, to: to, accountId: a.id)).getOrElse(() => 0);
       final ae = (await txRepo.getTotalExpenses(from: from, to: to, accountId: a.id)).getOrElse(() => 0);
+      // الحوالات المؤكدة = دخل للحساب
       final at_ = (await transferRepo.getTotalConfirmedTransfers(from: from, to: to, accountId: a.id)).getOrElse(() => 0);
       final az = (await ziadRepo.getTotalZiadCards(from: from, to: to, accountId: a.id)).getOrElse(() => 0);
-      final exp = ae + at_ + az;
-      accountData.add({'name': a.name, 'income': ai, 'expenses': exp, 'net': ai - exp});
+      final inc = ai + at_;
+      final exp = ae + az;
+      accountData.add({'name': a.name, 'income': inc, 'expenses': exp, 'net': inc - exp});
     }
 
     // ── Per-category (tx expenses only) ───────────────────────────────────────
@@ -80,31 +85,33 @@ class GetReportsData {
     final monthlyData = _computeMonthly(txList, trList, ziadList);
 
     // ── Aggregates ────────────────────────────────────────────────────────────
-    final incomeVal  = income.getOrElse(() => 0);
-    final trExpVal   = trExpenses.getOrElse(() => 0);
-    final ziadExpVal = ziadExpenses.getOrElse(() => 0);
-    final totalExp   = txExpVal + trExpVal + ziadExpVal;
+    final txIncomeVal  = txIncome.getOrElse(() => 0);
+    final trIncomeVal  = trIncome.getOrElse(() => 0);
+    final ziadExpVal   = ziadExpenses.getOrElse(() => 0);
+    final totalIncome  = txIncomeVal + trIncomeVal;
+    final totalExp     = txExpVal + ziadExpVal;
 
     return {
       // Aggregates
-      'income': incomeVal,
-      'txExpenses': txExpVal,
-      'transferExpenses': trExpVal,
-      'ziadExpenses': ziadExpVal,
-      'totalExpenses': totalExp,
-      'net': incomeVal - totalExp,
+      'income':         totalIncome,   // دخل إجمالي = معاملات + حوالات مؤكدة
+      'txIncome':       txIncomeVal,   // دخل المعاملات فقط (للتفصيل)
+      'transferIncome': trIncomeVal,   // دخل الحوالات المؤكدة (للتفصيل)
+      'txExpenses':     txExpVal,
+      'ziadExpenses':   ziadExpVal,
+      'totalExpenses':  totalExp,
+      'net':            totalIncome - totalExp,
       // Breakdowns
-      'companyData': companyData,
-      'accountData': accountData,
+      'companyData':  companyData,
+      'accountData':  accountData,
       'categoryData': categoryData,
-      'monthlyData': monthlyData,
+      'monthlyData':  monthlyData,
       // Raw entities (for detailed tab)
       'transactions': txList,
-      'transfers': trList,
-      'ziadCards': ziadList,
+      'transfers':    trList,
+      'ziadCards':    ziadList,
       // Lookups (for name resolution in PDF + detailed tab)
-      'companies': companies,
-      'accounts': accounts,
+      'companies':  companies,
+      'accounts':   accounts,
       'currencies': currencies,
       'categories': categories,
     };
@@ -118,17 +125,28 @@ class GetReportsData {
     final m = <String, Map<String, double>>{};
 
     void add(String key, String field, double v) {
-      m.putIfAbsent(key, () => {'income': 0, 'txExpenses': 0, 'trExpenses': 0, 'ziadExpenses': 0});
+      m.putIfAbsent(key, () => {
+        'income': 0, 'txIncome': 0, 'trIncome': 0,
+        'txExpenses': 0, 'ziadExpenses': 0,
+      });
       m[key]![field] = m[key]![field]! + v;
     }
 
     for (final t in txList) {
       final k = _mk(t.date);
-      if (t.type == 'دخل') add(k, 'income', t.amount);
-      else add(k, 'txExpenses', t.amount);
+      if (t.type == 'دخل') {
+        add(k, 'txIncome', t.amount);
+        add(k, 'income', t.amount);
+      } else {
+        add(k, 'txExpenses', t.amount);
+      }
     }
     for (final t in trList) {
-      if (t.isConfirmed) { add(_mk(t.dateTime), 'trExpenses', t.amount); }
+      if (t.isConfirmed) {
+        // الحوالات المؤكدة = دخل
+        add(_mk(t.dateTime), 'trIncome', t.amount);
+        add(_mk(t.dateTime), 'income', t.amount);
+      }
     }
     for (final z in zList) {
       add(_mk(z.date), 'ziadExpenses', z.amount);
@@ -136,15 +154,16 @@ class GetReportsData {
 
     final result = m.entries.map((e) {
       final inc = e.value['income']!;
-      final exp = e.value['txExpenses']! + e.value['trExpenses']! + e.value['ziadExpenses']!;
+      final exp = e.value['txExpenses']! + e.value['ziadExpenses']!;
       return {
-        'month': e.key,
-        'income': inc,
-        'txExpenses': e.value['txExpenses']!,
-        'trExpenses': e.value['trExpenses']!,
+        'month':        e.key,
+        'income':       inc,
+        'txIncome':     e.value['txIncome']!,
+        'trIncome':     e.value['trIncome']!,
+        'txExpenses':   e.value['txExpenses']!,
         'ziadExpenses': e.value['ziadExpenses']!,
-        'expenses': exp,
-        'net': inc - exp,
+        'expenses':     exp,
+        'net':          inc - exp,
       };
     }).toList()
       ..sort((a, b) => (a['month'] as String).compareTo(b['month'] as String));

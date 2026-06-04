@@ -57,6 +57,30 @@ class LoansLocalDatasource {
   int putLoanEntry(LoanEntryOb e) => _entries.put(e);
   LoanEntryOb? getLoanEntry(int id) => _entries.get(id);
 
+  /// Sum of all سداد entries — partner entries only, optional date range
+  double getTotalRepayments({DateTime? from, DateTime? to}) {
+    Condition<LoanEntryOb> cond = LoanEntryOb_.isDeleted.equals(false) &
+        LoanEntryOb_.entryType.equals('سداد');
+    if (from != null) cond = cond & LoanEntryOb_.date.greaterOrEqual(from.millisecondsSinceEpoch);
+    if (to   != null) cond = cond & LoanEntryOb_.date.lessOrEqual(to.millisecondsSinceEpoch);
+    final entries = _entries.query(cond).build().find()
+        .where((e) => e.partnerId > 0); // partner entries only
+    return entries.fold(0.0, (s, e) => s + e.amount);
+  }
+
+  /// Sum of (all سلفة - all سداد) for all partners (partner entries only, all time)
+  double getTotalOutstandingBalance() {
+    final all = _entries
+        .query(LoanEntryOb_.isDeleted.equals(false))
+        .build()
+        .find()
+        .where((e) => e.partnerId > 0) // partner entries only
+        .toList();
+    final loaned = all.where((e) => e.entryType == 'سلفة').fold(0.0, (s, e) => s + e.amount);
+    final repaid = all.where((e) => e.entryType == 'سداد').fold(0.0, (s, e) => s + e.amount);
+    return loaned - repaid;
+  }
+
   double getPartnerLoanBalance(int partnerId) {
     final cond = LoanEntryOb_.isDeleted.equals(false) &
         LoanEntryOb_.partnerId.equals(partnerId);

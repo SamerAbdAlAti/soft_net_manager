@@ -62,9 +62,9 @@ class BackupCubit extends Cubit<BackupState> {
     emit(BackupIdle(lastBackupDate: date));
   }
 
-  Future<void> backup() async {
+  Future<void> backup({String? savePath}) async {
     emit(const BackupInProgress());
-    final result = await createBackup();
+    final result = await createBackup(savePath: savePath);
     result.fold(
       (f) => emit(BackupFailureState(f.message)),
       (path) async {

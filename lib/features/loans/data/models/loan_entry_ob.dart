@@ -12,9 +12,10 @@ class LoanEntryOb {
   @Property(type: PropertyType.date)
   DateTime date;
 
-  String entryType; // 'سلفة' | 'سداد'
+  String entryType;    // 'سلفة' | 'سداد'
   String description;
   String note;
+  String externalName; // name of external debtor/creditor; empty = partner entry
   bool isDeleted;
 
   LoanEntryOb({
@@ -27,6 +28,7 @@ class LoanEntryOb {
     required this.entryType,
     this.description = '',
     this.note = '',
+    this.externalName = '',
     this.isDeleted = false,
   });
 }

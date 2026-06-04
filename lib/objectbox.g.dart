@@ -378,7 +378,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(8, 8697031149118196421),
     name: 'LoanEntryOb',
-    lastPropertyId: const obx_int.IdUid(10, 6726733020261819918),
+    lastPropertyId: const obx_int.IdUid(11, 7624665076620676496),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -439,6 +439,12 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(10, 6726733020261819918),
         name: 'isDeleted',
         type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 7624665076620676496),
+        name: 'externalName',
+        type: 9,
         flags: 0,
       ),
     ],
@@ -1183,7 +1189,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final entryTypeOffset = fbb.writeString(object.entryType);
         final descriptionOffset = fbb.writeString(object.description);
         final noteOffset = fbb.writeString(object.note);
-        fbb.startTable(11);
+        final externalNameOffset = fbb.writeString(object.externalName);
+        fbb.startTable(12);
         fbb.addInt64(0, object.id);
         fbb.addInt64(1, object.partnerId);
         fbb.addInt64(2, object.companyId);
@@ -1194,6 +1201,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addOffset(7, descriptionOffset);
         fbb.addOffset(8, noteOffset);
         fbb.addBool(9, object.isDeleted);
+        fbb.addOffset(10, externalNameOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1242,6 +1250,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final noteParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGet(buffer, rootOffset, 20, '');
+        final externalNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 24, '');
         final isDeletedParam = const fb.BoolReader().vTableGet(
           buffer,
           rootOffset,
@@ -1258,6 +1269,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
           entryType: entryTypeParam,
           description: descriptionParam,
           note: noteParam,
+          externalName: externalNameParam,
           isDeleted: isDeletedParam,
         );
 
@@ -1829,6 +1841,11 @@ class LoanEntryOb_ {
   /// See [LoanEntryOb.isDeleted].
   static final isDeleted = obx.QueryBooleanProperty<LoanEntryOb>(
     _entities[7].properties[9],
+  );
+
+  /// See [LoanEntryOb.externalName].
+  static final externalName = obx.QueryStringProperty<LoanEntryOb>(
+    _entities[7].properties[10],
   );
 }
 

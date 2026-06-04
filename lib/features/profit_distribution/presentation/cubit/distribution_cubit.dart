@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/state/data_changed_notifier.dart';
 import '../../../../features/loans/domain/entities/loan_entry_entity.dart';
 import '../../../../features/loans/domain/entities/partner_entity.dart';
 import '../../../../features/loans/domain/usecases/loans_usecases.dart';
@@ -10,6 +13,38 @@ import '../../../../features/transactions/domain/usecases/transaction_usecases.d
 import '../../domain/entities/distribution_entity.dart';
 import '../../domain/entities/partner_payment_entity.dart';
 import '../../domain/usecases/distribution_usecases.dart';
+
+// ── Calculation Options ───────────────────────────────────────────────────────
+
+class CalcOptions extends Equatable {
+  final bool includeLoansAsIncome;
+  final bool includeAllTransfers;
+  final bool excludeZiadCards;
+
+  const CalcOptions({
+    this.includeLoansAsIncome = false,
+    this.includeAllTransfers = false,
+    this.excludeZiadCards = false,
+  });
+
+  CalcOptions copyWith({
+    bool? includeLoansAsIncome,
+    bool? includeAllTransfers,
+    bool? excludeZiadCards,
+  }) =>
+      CalcOptions(
+        includeLoansAsIncome: includeLoansAsIncome ?? this.includeLoansAsIncome,
+        includeAllTransfers: includeAllTransfers ?? this.includeAllTransfers,
+        excludeZiadCards: excludeZiadCards ?? this.excludeZiadCards,
+      );
+
+  bool get hasAnyOption =>
+      includeLoansAsIncome || includeAllTransfers || excludeZiadCards;
+
+  @override
+  List<Object?> get props =>
+      [includeLoansAsIncome, includeAllTransfers, excludeZiadCards];
+}
 
 // ── State models ──────────────────────────────────────────────────────────────
 
@@ -51,6 +86,7 @@ class DistributionLoading extends DistributionState {
 class DistributionLoaded extends DistributionState {
   final List<DistributionRecord> records;
   final List<PartnerEntity> partners;
+  final CalcOptions options;
   // Calculator result (null if not yet calculated)
   final double? calcNet;
   final double? calcIncome;
@@ -58,41 +94,58 @@ class DistributionLoaded extends DistributionState {
   final DateTime? calcFrom;
   final DateTime? calcTo;
   final List<PartnerSharePreview> previews;
+  // Adjustments from options (for display)
+  final double calcLoanIncome;
+  final double calcExtraTransferIncome;
+  final double calcExcludedZiad;
 
   const DistributionLoaded({
     required this.records,
     required this.partners,
+    this.options = const CalcOptions(),
     this.calcNet,
     this.calcIncome,
     this.calcExpenses,
     this.calcFrom,
     this.calcTo,
     this.previews = const [],
+    this.calcLoanIncome = 0.0,
+    this.calcExtraTransferIncome = 0.0,
+    this.calcExcludedZiad = 0.0,
   });
 
   DistributionLoaded copyWith({
     List<DistributionRecord>? records,
     List<PartnerEntity>? partners,
+    CalcOptions? options,
     double? calcNet,
     double? calcIncome,
     double? calcExpenses,
     DateTime? calcFrom,
     DateTime? calcTo,
     List<PartnerSharePreview>? previews,
+    double? calcLoanIncome,
+    double? calcExtraTransferIncome,
+    double? calcExcludedZiad,
   }) =>
       DistributionLoaded(
         records: records ?? this.records,
         partners: partners ?? this.partners,
+        options: options ?? this.options,
         calcNet: calcNet ?? this.calcNet,
         calcIncome: calcIncome ?? this.calcIncome,
         calcExpenses: calcExpenses ?? this.calcExpenses,
         calcFrom: calcFrom ?? this.calcFrom,
         calcTo: calcTo ?? this.calcTo,
         previews: previews ?? this.previews,
+        calcLoanIncome: calcLoanIncome ?? this.calcLoanIncome,
+        calcExtraTransferIncome:
+            calcExtraTransferIncome ?? this.calcExtraTransferIncome,
+        calcExcludedZiad: calcExcludedZiad ?? this.calcExcludedZiad,
       );
 
   @override
-  List<Object?> get props => [records, partners, calcNet];
+  List<Object?> get props => [records, partners, options, calcNet];
 }
 
 class DistributionError extends DistributionState {
@@ -116,6 +169,8 @@ class DistributionCubit extends Cubit<DistributionState> {
   final GetPartnerLoanBalance getPartnerLoanBalance;
   final AddLoanEntry addLoanEntry;
   final AddTransaction addTransaction;
+  final DataChangedNotifier notifier;
+  final SharedPreferences prefs;
 
   DistributionCubit({
     required this.getDistributions,
@@ -129,9 +184,33 @@ class DistributionCubit extends Cubit<DistributionState> {
     required this.getPartnerLoanBalance,
     required this.addLoanEntry,
     required this.addTransaction,
+    required this.notifier,
+    required this.prefs,
   }) : super(const DistributionInitial());
 
+  /// Read CalcOptions from SharedPreferences (global settings)
+  CalcOptions _optionsFromPrefs() => CalcOptions(
+        includeLoansAsIncome:
+            prefs.getBool(AppConstants.loansAsIncomeKey) ?? false,
+        includeAllTransfers:
+            prefs.getBool(AppConstants.allTransfersIncomeKey) ?? false,
+        excludeZiadCards:
+            prefs.getBool(AppConstants.excludeZiadKey) ?? false,
+      );
+
+  /// Persist CalcOptions to SharedPreferences
+  Future<void> _saveOptionsToPrefs(CalcOptions opts) async {
+    await prefs.setBool(AppConstants.loansAsIncomeKey, opts.includeLoansAsIncome);
+    await prefs.setBool(AppConstants.allTransfersIncomeKey, opts.includeAllTransfers);
+    await prefs.setBool(AppConstants.excludeZiadKey, opts.excludeZiadCards);
+  }
+
   Future<void> load() async {
+    // Prefer existing in-session options, otherwise read from global prefs
+    final prevOptions = state is DistributionLoaded
+        ? (state as DistributionLoaded).options
+        : _optionsFromPrefs();
+
     emit(const DistributionLoading());
     final distResult = await getDistributions();
     final partnerResult = await getPartners();
@@ -147,21 +226,63 @@ class DistributionCubit extends Cubit<DistributionState> {
             final payments = paymentsResult.getOrElse(() => []);
             records.add(DistributionRecord(distribution: dist, payments: payments));
           }
-          emit(DistributionLoaded(records: records, partners: partners));
+          emit(DistributionLoaded(
+            records: records,
+            partners: partners,
+            options: prevOptions,
+          ));
         },
       ),
     );
   }
 
-  /// Calculate net profit for a period and build partner share previews
+  void setCalcOptions(CalcOptions options) {
+    final current = state;
+    if (current is! DistributionLoaded) return;
+    emit(current.copyWith(options: options));
+    _saveOptionsToPrefs(options);
+  }
+
+  /// Calculate net profit for a period, applying active CalcOptions
   Future<void> calculate(DateTime from, DateTime to) async {
     final current = state;
     if (current is! DistributionLoaded) return;
 
+    final options = current.options;
     final data = await getReportsData(from: from, to: to);
-    final net = (data['net'] as double?) ?? 0.0;
-    final income = (data['income'] as double?) ?? 0.0;
-    final expenses = (data['totalExpenses'] as double?) ?? 0.0;
+
+    double income = (data['income'] as double?) ?? 0.0;
+    double expenses = (data['totalExpenses'] as double?) ?? 0.0;
+
+    double loanIncome = 0.0;
+    double extraTransferIncome = 0.0;
+    double excludedZiad = 0.0;
+
+    // Option 1 — تضمين أرصدة السلف الشركاء كدخل
+    if (options.includeLoansAsIncome) {
+      for (final partner in current.partners) {
+        final r = await getPartnerLoanBalance(partner.id);
+        loanIncome += r.getOrElse(() => 0.0);
+      }
+      income += loanIncome;
+    }
+
+    // Option 2 — تضمين الحوالات غير المؤكدة
+    if (options.includeAllTransfers) {
+      final allTransfers = (data['transfers'] as List);
+      final allTotal = allTransfers.fold<double>(0.0, (s, t) => s + (t.amount as double));
+      final confirmedTotal = (data['transferIncome'] as double?) ?? 0.0;
+      extraTransferIncome = (allTotal - confirmedTotal).clamp(0.0, double.infinity);
+      income += extraTransferIncome;
+    }
+
+    // Option 3 — استبعاد فواتير البطاقات
+    if (options.excludeZiadCards) {
+      excludedZiad = (data['ziadExpenses'] as double?) ?? 0.0;
+      expenses -= excludedZiad;
+    }
+
+    final net = income - expenses;
 
     final previews = <PartnerSharePreview>[];
     for (final partner in current.partners) {
@@ -181,6 +302,9 @@ class DistributionCubit extends Cubit<DistributionState> {
       calcFrom: from,
       calcTo: to,
       previews: previews,
+      calcLoanIncome: loanIncome,
+      calcExtraTransferIncome: extraTransferIncome,
+      calcExcludedZiad: excludedZiad,
     ));
   }
 
@@ -212,6 +336,7 @@ class DistributionCubit extends Cubit<DistributionState> {
           ));
         }
         await load();
+        notifier.notify();
       },
     );
   }
@@ -275,6 +400,7 @@ class DistributionCubit extends Cubit<DistributionState> {
           ));
         }
         await load();
+        notifier.notify();
       },
     );
   }
@@ -282,7 +408,12 @@ class DistributionCubit extends Cubit<DistributionState> {
   Future<void> removeDistribution(int id) async {
     (await deleteDistribution(id)).fold(
       (f) => emit(DistributionError(f.message)),
-      (_) => load(),
+      (_) => load().then((_) => notifier.notify()),
     );
+  }
+
+  Future<double> fetchPartnerLoanBalance(int partnerId) async {
+    final result = await getPartnerLoanBalance(partnerId);
+    return result.getOrElse(() => 0.0);
   }
 }

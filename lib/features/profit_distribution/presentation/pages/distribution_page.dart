@@ -61,14 +61,33 @@ class _DistributionPageState extends State<DistributionPage>
               ],
             ),
           ),
-          body: TabBarView(
-            controller: _tabCtrl,
+          body: Column(
             children: [
-              _CalculatorTab(from: _from, to: _to,
-                onFromChanged: (d) => setState(() => _from = d),
-                onToChanged: (d) => setState(() => _to = d),
-                lookups: lookups),
-              _HistoryTab(lookups: lookups),
+              // ── Shared period filter — visible on all tabs ──────────────
+              Container(
+                decoration: BoxDecoration(
+                  color: context.colors.card,
+                  border: Border(
+                    bottom: BorderSide(color: context.colors.divider),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: PeriodFilterWidget(
+                  from: _from, to: _to,
+                  onFromChanged: (d) => setState(() => _from = d),
+                  onToChanged: (d) => setState(() => _to = d),
+                ),
+              ),
+              // ── Tab content ─────────────────────────────────────────────
+              Expanded(
+                child: TabBarView(
+                  controller: _tabCtrl,
+                  children: [
+                    _CalculatorTab(from: _from, to: _to, lookups: lookups),
+                    _HistoryTab(lookups: lookups),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -82,13 +101,10 @@ class _DistributionPageState extends State<DistributionPage>
 class _CalculatorTab extends StatelessWidget {
   final DateTime from;
   final DateTime to;
-  final ValueChanged<DateTime> onFromChanged;
-  final ValueChanged<DateTime> onToChanged;
   final LookupsState lookups;
 
   const _CalculatorTab({
     required this.from, required this.to,
-    required this.onFromChanged, required this.onToChanged,
     required this.lookups,
   });
 
@@ -107,21 +123,16 @@ class _CalculatorTab extends StatelessWidget {
         final fmt = NumberFormatUtils.formatAmount;
         final totalPercent = state.partners
             .fold(0.0, (s, p) => s + p.sharePercentage);
+        final opts = state.options;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // Period filter + calculate
+            // Calculate button
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(children: [
-                  PeriodFilterWidget(
-                    from: from, to: to,
-                    onFromChanged: onFromChanged,
-                    onToChanged: onToChanged,
-                  ),
-                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
@@ -140,6 +151,107 @@ class _CalculatorTab extends StatelessWidget {
               ),
             ),
 
+            const SizedBox(height: 12),
+
+            // ── Calculation Options ────────────────────────────────────────
+            Card(
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  leading: Icon(
+                    Icons.tune,
+                    color: opts.hasAnyOption ? AppColors.primary : Colors.grey,
+                    size: 20,
+                  ),
+                  title: Row(children: [
+                    Text(
+                      'خيارات الحساب',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: opts.hasAnyOption ? AppColors.primary : context.colors.textPrimary,
+                      ),
+                    ),
+                    if (opts.hasAnyOption) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${[opts.includeLoansAsIncome, opts.includeAllTransfers, opts.excludeZiadCards].where((v) => v).length} مفعّل',
+                          style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ]),
+                  children: [
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      dense: true,
+                      activeThumbColor: AppColors.primary,
+                      title: const Text('تضمين أرصدة سلف الشركاء كدخل',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: const Text(
+                          'يُضاف إجمالي ما يَدين به الشركاء إلى الدخل',
+                          style: TextStyle(fontSize: 11)),
+                      value: opts.includeLoansAsIncome,
+                      onChanged: (v) => ctx.read<DistributionCubit>()
+                          .setCalcOptions(opts.copyWith(includeLoansAsIncome: v)),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      activeThumbColor: AppColors.primary,
+                      title: const Text('تضمين الحوالات غير المؤكدة كدخل',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: const Text(
+                          'إضافة الحوالات المعلقة (لم يتم التحويل) إلى الدخل',
+                          style: TextStyle(fontSize: 11)),
+                      value: opts.includeAllTransfers,
+                      onChanged: (v) => ctx.read<DistributionCubit>()
+                          .setCalcOptions(opts.copyWith(includeAllTransfers: v)),
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      activeThumbColor: AppColors.primary,
+                      title: const Text('استبعاد فواتير البطاقات من المصروفات',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: const Text(
+                          'عدم احتساب مصروفات فواتير البطاقات في الحساب',
+                          style: TextStyle(fontSize: 11)),
+                      value: opts.excludeZiadCards,
+                      onChanged: (v) => ctx.read<DistributionCubit>()
+                          .setCalcOptions(opts.copyWith(excludeZiadCards: v)),
+                    ),
+                    if (opts.hasAnyOption)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppColors.pendingOrange.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.pendingOrange.withValues(alpha: 0.4)),
+                          ),
+                          child: const Row(children: [
+                            Icon(Icons.info_outline, size: 13, color: AppColors.pendingOrange),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'اضغط "احسب الأرباح" لتطبيق الخيارات المحددة على الحساب.',
+                                style: TextStyle(fontSize: 11, color: AppColors.pendingOrange),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
             if (state.calcNet != null) ...[
               const SizedBox(height: 16),
               // Summary
@@ -155,6 +267,48 @@ class _CalculatorTab extends StatelessWidget {
                   icon: Icons.account_balance_wallet,
                   color: state.calcNet! >= 0 ? AppColors.pendingOrange : AppColors.expenseRed),
               ]),
+
+              // Adjustments breakdown (shown when any option was active)
+              if (state.calcLoanIncome > 0 || state.calcExtraTransferIncome > 0 || state.calcExcludedZiad > 0) ...[
+                const SizedBox(height: 8),
+                Card(
+                  margin: EdgeInsets.zero,
+                  color: AppColors.primary.withValues(alpha: 0.05),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Row(children: [
+                        Icon(Icons.tune, size: 13, color: AppColors.primary),
+                        SizedBox(width: 6),
+                        Text('تفاصيل تعديلات الحساب',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      ]),
+                      const SizedBox(height: 6),
+                      if (state.calcLoanIncome > 0)
+                        _AdjustmentRow(
+                          icon: Icons.person_add_alt,
+                          label: 'سلف الشركاء المضافة كدخل',
+                          value: '+${fmt(state.calcLoanIncome)}',
+                          color: AppColors.incomeGreen,
+                        ),
+                      if (state.calcExtraTransferIncome > 0)
+                        _AdjustmentRow(
+                          icon: Icons.swap_horiz,
+                          label: 'حوالات غير مؤكدة مضافة',
+                          value: '+${fmt(state.calcExtraTransferIncome)}',
+                          color: AppColors.incomeGreen,
+                        ),
+                      if (state.calcExcludedZiad > 0)
+                        _AdjustmentRow(
+                          icon: Icons.credit_card_off,
+                          label: 'فواتير بطاقات مستبعدة',
+                          value: '-${fmt(state.calcExcludedZiad)}',
+                          color: Colors.orange,
+                        ),
+                    ]),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 20),
 
@@ -192,25 +346,56 @@ class _CalculatorTab extends StatelessWidget {
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Table(
-                      columnWidths: const {
-                        0: FlexColumnWidth(2),
-                        1: FlexColumnWidth(1),
-                        2: FlexColumnWidth(1.5),
-                        3: FlexColumnWidth(1.5),
-                      },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _tableHeader(context,
-                            ['الشريك', 'النسبة', 'الحصة المحسوبة', 'رصيد الديون']),
-                        ...state.previews.map((p) => _tableRow(context, [
-                              p.partner.name,
-                              '${p.partner.sharePercentage.toStringAsFixed(1)}%',
-                              fmt(p.calculatedAmount),
-                              fmt(p.outstandingLoan),
-                            ],
-                            loanColor: p.outstandingLoan > 0
-                                ? AppColors.expenseRed
-                                : null)),
+                        Table(
+                          columnWidths: const {
+                            0: FlexColumnWidth(2),
+                            1: FlexColumnWidth(1),
+                            2: FlexColumnWidth(1.5),
+                            3: FlexColumnWidth(1.5),
+                            4: FlexColumnWidth(1.5),
+                          },
+                          children: [
+                            _tableHeader(context,
+                                ['الشريك', 'النسبة', 'الحصة', 'الديون', 'الصافي النقدي']),
+                            ...state.previews.map((p) {
+                              final netCash = (p.calculatedAmount - p.outstandingLoan)
+                                  .clamp(0.0, double.infinity);
+                              return _tableRow(context, [
+                                p.partner.name,
+                                '${p.partner.sharePercentage.toStringAsFixed(1)}%',
+                                fmt(p.calculatedAmount),
+                                fmt(p.outstandingLoan),
+                                fmt(netCash),
+                              ],
+                              loanColor: p.outstandingLoan > 0 ? AppColors.expenseRed : null,
+                              netCashColor: p.outstandingLoan > 0 ? AppColors.incomeGreen : null);
+                            }),
+                          ],
+                        ),
+                        if (state.previews.any((p) => p.outstandingLoan > 0)) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppColors.pendingOrange.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.pendingOrange.withValues(alpha: 0.4)),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.info_outline, size: 14, color: AppColors.pendingOrange),
+                              const SizedBox(width: 6),
+                              const Expanded(
+                                child: Text(
+                                  'الصافي النقدي = الحصة المحسوبة − رصيد الديون. سيتم خصم الديون تلقائياً عند التقبيض.',
+                                  style: TextStyle(fontSize: 11, color: AppColors.pendingOrange),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -490,18 +675,22 @@ class _PaymentRow extends StatelessWidget {
             ),
             icon: const Icon(Icons.payments, size: 16),
             label: const Text('تقبيض', style: TextStyle(fontSize: 12)),
-            onPressed: () => _showPayDialog(context),
+            onPressed: () => _openPayDialog(context),
           ),
       ]),
     );
   }
 
-  void _showPayDialog(BuildContext ctx) {
+  Future<void> _openPayDialog(BuildContext ctx) async {
+    final loanBalance = await ctx.read<DistributionCubit>()
+        .fetchPartnerLoanBalance(payment.partnerId);
+    if (!ctx.mounted) return;
     showDialog(
       context: ctx,
       builder: (_) => _PayDialog(
         payment: payment,
         partnerName: partnerName,
+        outstandingLoan: loanBalance,
         lookups: lookups,
         onPay: ({required cash, required loanRep, required note,
             required accountId, required currencyId, required companyId}) {
@@ -525,6 +714,7 @@ class _PaymentRow extends StatelessWidget {
 class _PayDialog extends StatefulWidget {
   final PartnerPaymentEntity payment;
   final String partnerName;
+  final double outstandingLoan;
   final LookupsState lookups;
   final Function({
     required double cash,
@@ -538,6 +728,7 @@ class _PayDialog extends StatefulWidget {
   const _PayDialog({
     required this.payment,
     required this.partnerName,
+    required this.outstandingLoan,
     required this.lookups,
     required this.onPay,
   });
@@ -564,8 +755,12 @@ class _PayDialogState extends State<_PayDialog> {
     final loaded = widget.lookups is LookupsLoaded
         ? widget.lookups as LookupsLoaded
         : null;
-    // Pre-fill cash with the full calculated amount
-    _cashCtrl.text = widget.payment.calculatedAmount.toStringAsFixed(2);
+    // تعبئة تلقائية: خصم الديون أولاً، والباقي نقداً
+    final loan = widget.outstandingLoan
+        .clamp(0.0, widget.payment.calculatedAmount);
+    final cash = widget.payment.calculatedAmount - loan;
+    _loanCtrl.text = loan > 0 ? loan.toStringAsFixed(2) : '';
+    _cashCtrl.text = cash.toStringAsFixed(2);
     // Defaults
     final shekel = loaded?.activeCurrencies
         .where((c) => c.name == 'شيكل')
@@ -610,6 +805,9 @@ class _PayDialogState extends State<_PayDialog> {
                   AppColors.primary),
               _infoItem('النسبة', '${widget.payment.sharePercentage.toStringAsFixed(1)}%',
                   AppColors.pendingOrange),
+              if (widget.outstandingLoan > 0)
+                _infoItem('رصيد الديون', fmt(widget.outstandingLoan),
+                    AppColors.expenseRed),
             ]),
           ),
           const SizedBox(height: 16),
@@ -745,17 +943,55 @@ TableRow _tableHeader(BuildContext context, List<String> labels) {
   );
 }
 
-TableRow _tableRow(BuildContext context, List<String> values, {Color? loanColor}) {
+// ─── Adjustment row widget (used in options breakdown) ────────────────────────
+
+class _AdjustmentRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  const _AdjustmentRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Icon(icon, size: 13, color: color),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(label,
+              style: TextStyle(fontSize: 12, color: context.colors.textSecondary)),
+        ),
+        Text(value,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+      ]),
+    );
+  }
+}
+
+TableRow _tableRow(BuildContext context, List<String> values,
+    {Color? loanColor, Color? netCashColor}) {
   return TableRow(
     children: values.asMap().entries.map((e) {
-      final isLoan = loanColor != null && e.key == values.length - 1;
+      final isLoan    = loanColor    != null && e.key == values.length - 2;
+      final isNetCash = netCashColor != null && e.key == values.length - 1;
+      final color = isNetCash ? netCashColor
+          : isLoan ? loanColor
+          : context.colors.textPrimary;
       return Padding(
         padding: const EdgeInsets.all(8),
         child: Text(e.value,
             style: TextStyle(
               fontSize: 13,
-              color: isLoan ? loanColor : context.colors.textPrimary,
-              fontWeight: isLoan ? FontWeight.bold : FontWeight.normal,
+              color: color,
+              fontWeight: (isLoan || isNetCash) ? FontWeight.bold : FontWeight.normal,
             )),
       );
     }).toList(),

@@ -103,7 +103,8 @@ class LoansRepositoryImpl implements LoansRepository {
         ..date = entry.date
         ..entryType = entry.entryType
         ..description = entry.description
-        ..note = entry.note;
+        ..note = entry.note
+        ..externalName = entry.externalName;
       datasource.putLoanEntry(existing);
       return Right(entry);
     } catch (e) {
@@ -134,6 +135,25 @@ class LoansRepositoryImpl implements LoansRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, double>> getTotalRepayments(
+      {DateTime? from, DateTime? to}) async {
+    try {
+      return Right(datasource.getTotalRepayments(from: from, to: to));
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, double>> getTotalOutstandingBalance() async {
+    try {
+      return Right(datasource.getTotalOutstandingBalance());
+    } catch (e) {
+      return Left(DatabaseFailure(e.toString()));
+    }
+  }
+
   // ── Mappers ─────────────────────────────────────────────────────────────────
 
   PartnerEntity _mapPartner(PartnerOb ob) => PartnerEntity(
@@ -149,10 +169,11 @@ class LoansRepositoryImpl implements LoansRepository {
         id: ob.id, partnerId: ob.partnerId, companyId: ob.companyId,
         currencyId: ob.currencyId, amount: ob.amount, date: ob.date,
         entryType: ob.entryType, description: ob.description,
-        note: ob.note, isDeleted: ob.isDeleted);
+        note: ob.note, externalName: ob.externalName, isDeleted: ob.isDeleted);
 
   LoanEntryOb _toEntryOb(LoanEntryEntity e) => LoanEntryOb(
         partnerId: e.partnerId, companyId: e.companyId, currencyId: e.currencyId,
         amount: e.amount, date: e.date, entryType: e.entryType,
-        description: e.description, note: e.note)..id = e.id;
+        description: e.description, note: e.note,
+        externalName: e.externalName)..id = e.id;
 }

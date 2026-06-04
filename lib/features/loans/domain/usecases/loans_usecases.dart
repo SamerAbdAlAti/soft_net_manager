@@ -74,3 +74,17 @@ class GetPartnerLoanBalance {
   Future<Either<Failure, double>> call(int partnerId) =>
       repository.getPartnerLoanBalance(partnerId);
 }
+
+class GetTotalLoanBalance {
+  final LoansRepository repository;
+  GetTotalLoanBalance(this.repository);
+  Future<Either<Failure, double>> call() =>
+      repository.getTotalOutstandingBalance();
+}
+
+class GetTotalRepayments {
+  final LoansRepository repository;
+  GetTotalRepayments(this.repository);
+  Future<Either<Failure, double>> call({DateTime? from, DateTime? to}) =>
+      repository.getTotalRepayments(from: from, to: to);
+}

@@ -74,14 +74,28 @@ class _DashboardPageState extends State<DashboardPage> {
                 icon: Icons.receipt_long, color: AppColors.primary),
           ]),
           const SizedBox(height: 16),
+          // Income breakdown
+          _sectionTitle('تفاصيل الدخل'),
+          const SizedBox(height: 8),
+          ResponsiveSummaryRow(cards: [
+            SummaryCard(title: 'دخل المعاملات', value: fmt(data.txIncome),
+                icon: Icons.receipt, color: AppColors.incomeGreen),
+            SummaryCard(title: 'إيرادات الحوالات المؤكدة', value: fmt(data.confirmedTransfers),
+                icon: Icons.send, color: Colors.teal),
+            if (data.repaymentIncome > 0)
+              SummaryCard(title: 'إجمالي السداد', value: fmt(data.repaymentIncome),
+                  icon: Icons.payments_outlined, color: Colors.cyan),
+            if (data.loanIncome > 0)
+              SummaryCard(title: 'رصيد سلف الشركاء', value: fmt(data.loanIncome),
+                  icon: Icons.person_add_alt, color: Colors.orange),
+          ]),
+          const SizedBox(height: 16),
           // Expense breakdown
           _sectionTitle('تفاصيل المصروفات'),
           const SizedBox(height: 8),
           ResponsiveSummaryRow(cards: [
             SummaryCard(title: 'مصروفات المعاملات', value: fmt(data.txExpenses),
-                icon: Icons.receipt, color: AppColors.expenseRed),
-            SummaryCard(title: 'التحويلات المؤكدة', value: fmt(data.confirmedTransfers),
-                icon: Icons.send, color: AppColors.pendingOrange),
+                icon: Icons.receipt_long, color: AppColors.expenseRed),
             SummaryCard(title: 'فواتير البطاقات', value: fmt(data.ziadTotal),
                 icon: Icons.credit_card, color: Colors.purple),
           ]),

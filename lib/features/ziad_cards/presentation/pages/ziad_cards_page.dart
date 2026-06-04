@@ -140,6 +140,7 @@ class _ZiadCardsPageState extends State<ZiadCardsPage> {
               scrollDirection: Axis.horizontal,
               child: DataTable(
                 columnSpacing: 12,
+                showCheckboxColumn: false,
                 columns: const [
                   DataColumn(label: Text('التاريخ')),
                   DataColumn(label: Text('الشركة')),
@@ -155,7 +156,18 @@ class _ZiadCardsPageState extends State<ZiadCardsPage> {
                   final company = loaded?.companies.where((co) => co.id == c.companyId).firstOrNull;
                   final account = loaded?.accounts.where((a) => a.id == c.accountId).firstOrNull;
                   final currency = loaded?.currencies.where((cu) => cu.id == c.currencyId).firstOrNull;
-                  return DataRow(cells: [
+                  return DataRow(
+                    onSelectChanged: (_) => showDialog(
+                      context: context,
+                      builder: (_) => _ZiadCardDetailsDialog(
+                        card: c,
+                        companyName: company?.name ?? '—',
+                        accountName: account?.name ?? '—',
+                        currencyName: currency?.name ?? '—',
+                        currencySymbol: currency?.symbol ?? '—',
+                      ),
+                    ),
+                    cells: [
                     DataCell(Text(DateFormatUtils.formatDate(c.date), style: const TextStyle(fontSize: 12))),
                     DataCell(Text(company?.name ?? '—', style: const TextStyle(fontSize: 12))),
                     DataCell(Text(account?.name ?? '—', style: const TextStyle(fontSize: 12))),
@@ -330,6 +342,126 @@ class _ZiadCardDialogState extends State<_ZiadCardDialog> {
           child: const Text('حفظ'),
         ),
       ],
+    );
+  }
+}
+
+// ─── Ziad Card Details Dialog ─────────────────────────────────────────────────
+
+class _ZiadCardDetailsDialog extends StatelessWidget {
+  final ZiadCardEntity card;
+  final String companyName;
+  final String accountName;
+  final String currencyName;
+  final String currencySymbol;
+
+  const _ZiadCardDetailsDialog({
+    required this.card,
+    required this.companyName,
+    required this.accountName,
+    required this.currencyName,
+    required this.currencySymbol,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 620),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+              child: Row(children: [
+                const Icon(Icons.credit_card, color: Colors.white, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      '${NumberFormatUtils.formatAmount(card.amount)} $currencySymbol',
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      DateFormatUtils.formatDate(card.date),
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(children: [
+                  _DetailItem(icon: Icons.calendar_today, label: 'التاريخ',
+                      value: DateFormatUtils.formatDate(card.date)),
+                  _DetailItem(icon: Icons.business, label: 'الشركة', value: companyName),
+                  _DetailItem(icon: Icons.account_balance, label: 'الحساب', value: accountName),
+                  _DetailItem(icon: Icons.monetization_on_outlined, label: 'العملة',
+                      value: '$currencyName ($currencySymbol)'),
+                  _DetailItem(icon: Icons.attach_money, label: 'المبلغ',
+                      value: NumberFormatUtils.formatAmount(card.amount)),
+                  _DetailItem(icon: Icons.notes, label: 'البيان', value: card.description),
+                  if (card.note.isNotEmpty)
+                    _DetailItem(icon: Icons.comment_outlined, label: 'ملاحظة', value: card.note),
+                  if (card.invoiceFilePath.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ImageThumbnail(filePath: card.invoiceFilePath, size: 80),
+                  ],
+                ]),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إغلاق'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _DetailItem({required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 16, color: context.colors.textSecondary),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: TextStyle(fontSize: 13, color: context.colors.textSecondary)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: context.colors.textPrimary)),
+        ),
+      ]),
     );
   }
 }

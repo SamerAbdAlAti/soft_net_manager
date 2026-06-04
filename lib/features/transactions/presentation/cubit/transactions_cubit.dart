@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../../core/state/data_changed_notifier.dart';
 import '../../domain/entities/transaction_entity.dart';
 import '../../domain/usecases/transaction_usecases.dart';
 
@@ -40,6 +42,7 @@ class TransactionsCubit extends Cubit<TransactionsState> {
   final AddTransaction addTransaction;
   final UpdateTransaction updateTransaction;
   final DeleteTransaction deleteTransaction;
+  final DataChangedNotifier notifier;
 
   DateTime? _from;
   DateTime? _to;
@@ -54,6 +57,7 @@ class TransactionsCubit extends Cubit<TransactionsState> {
     required this.addTransaction,
     required this.updateTransaction,
     required this.deleteTransaction,
+    required this.notifier,
   }) : super(const TransactionsInitial());
 
   Future<void> load({
@@ -91,11 +95,20 @@ class TransactionsCubit extends Cubit<TransactionsState> {
       );
 
   Future<void> add(TransactionEntity tx) async =>
-      (await addTransaction(tx)).fold((f) => emit(TransactionsError(f.message)), (_) => reload());
+      (await addTransaction(tx)).fold(
+        (f) => emit(TransactionsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> update(TransactionEntity tx) async =>
-      (await updateTransaction(tx)).fold((f) => emit(TransactionsError(f.message)), (_) => reload());
+      (await updateTransaction(tx)).fold(
+        (f) => emit(TransactionsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 
   Future<void> delete(int id) async =>
-      (await deleteTransaction(id)).fold((f) => emit(TransactionsError(f.message)), (_) => reload());
+      (await deleteTransaction(id)).fold(
+        (f) => emit(TransactionsError(f.message)),
+        (_) => reload().then((_) => notifier.notify()),
+      );
 }

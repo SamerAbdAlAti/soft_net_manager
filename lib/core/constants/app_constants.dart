@@ -7,6 +7,11 @@ class AppConstants {
   // Seeding key
   static const String seedingDoneKey = 'seeding_done_v1';
   static const String lastBackupKey = 'last_backup_date';
+
+  // Global calculation settings
+  static const String loansAsIncomeKey      = 'calc_loans_as_income';
+  static const String allTransfersIncomeKey = 'calc_all_transfers_income';
+  static const String excludeZiadKey        = 'calc_exclude_ziad';
   // Transaction types
   static const String typeIncome = 'دخل';
   static const String typeExpense = 'مصروف';

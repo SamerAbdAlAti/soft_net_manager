@@ -2,6 +2,7 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../seeding/excel_data_seeder.dart';
+import '../state/data_changed_notifier.dart';
 import '../state/date_range_cubit.dart';
 import '../state/font_scale_cubit.dart';
 
@@ -55,6 +56,7 @@ Future<void> initDependencies() async {
   sl.registerSingleton<SharedPreferences>(prefs);
 
   // ── Global state ──────────────────────────────────────────────────────────
+  sl.registerLazySingleton(() => DataChangedNotifier());
   sl.registerLazySingleton(() => DateRangeCubit(sl<SharedPreferences>()));
   sl.registerLazySingleton(() => FontScaleCubit(sl<SharedPreferences>()));
 
@@ -130,6 +132,8 @@ Future<void> initDependencies() async {
   sl.registerLazySingleton(() => UpdateLoanEntry(sl()));
   sl.registerLazySingleton(() => DeleteLoanEntry(sl()));
   sl.registerLazySingleton(() => GetPartnerLoanBalance(sl()));
+  sl.registerLazySingleton(() => GetTotalLoanBalance(sl()));
+  sl.registerLazySingleton(() => GetTotalRepayments(sl()));
 
   // Distribution
   sl.registerLazySingleton(() => GetDistributions(sl()));
@@ -162,21 +166,25 @@ Future<void> initDependencies() async {
   sl.registerFactory(() => TransactionsCubit(
         getTransactions: sl(), addTransaction: sl(),
         updateTransaction: sl(), deleteTransaction: sl(),
+        notifier: sl(),
       ));
 
   sl.registerFactory(() => TransfersCubit(
         getTransfers: sl(), addTransfer: sl(), updateTransfer: sl(),
         deleteTransfer: sl(), updateTransferStatus: sl(),
+        notifier: sl(),
       ));
 
   sl.registerFactory(() => ZiadCardsCubit(
         getZiadCards: sl(), addZiadCard: sl(),
         updateZiadCard: sl(), deleteZiadCard: sl(),
+        notifier: sl(),
       ));
 
   sl.registerFactory(() => LoansCubit(
         getLoanEntries: sl(), addLoanEntry: sl(), updateLoanEntry: sl(), deleteLoanEntry: sl(),
         getPartners: sl(), addPartner: sl(), updatePartner: sl(), deletePartner: sl(),
+        notifier: sl(),
       ));
 
   sl.registerFactory(() => DistributionCubit(
@@ -184,12 +192,15 @@ Future<void> initDependencies() async {
         getPaymentsForDistribution: sl(), addPayment: sl(), updatePayment: sl(),
         getReportsData: sl(), getPartners: sl(),
         getPartnerLoanBalance: sl(), addLoanEntry: sl(),
-        addTransaction: sl(),
+        addTransaction: sl(), notifier: sl(), prefs: sl(),
       ));
 
-  sl.registerFactory(() => DashboardCubit(getDashboardData: sl()));
+  sl.registerFactory(() => DashboardCubit(
+        getDashboardData: sl(), getTotalRepayments: sl(),
+        getTotalLoanBalance: sl(), prefs: sl()));
   sl.registerFactory(() => LinkedOutflowsCubit(getLinkedOutflows: sl()));
-  sl.registerFactory(() => ReportsCubit(getReportsData: sl()));
+  sl.registerFactory(() => ReportsCubit(
+        getReportsData: sl(), getTotalLoanBalance: sl(), prefs: sl()));
   sl.registerFactory(() => BackupCubit(
         createBackup: sl(), restoreBackup: sl(), getLastBackupDate: sl()));
 }
